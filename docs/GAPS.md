@@ -4,7 +4,7 @@ Proposals only: this kit never changes the other repositories. Numbers in exampl
 
 ## chronosptm
 
-The audited list is `KNOWN_ISSUES.md` in the chronosptm repository (ids C-01 to C-18). At its commit `c3be06e` the issues
+The audited list is `KNOWN_ISSUES.md` in the chronosptm repository (ids C-01 to C-18). At its commit `29a9055` the issues
 that blocked an ingest are marked fixed there: C-01 (pandas 3), C-02 to C-04 (`ingest.py` imports and runs in the container),
 C-16 (a failed ingest can be retried), C-17 (migrations), C-18 (start order). We read that list; we did not re-test the fixes.
 Still open, with the effect on this kit:
