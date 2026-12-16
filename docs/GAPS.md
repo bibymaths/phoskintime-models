@@ -39,6 +39,18 @@ Paths are inside the `phoskintime` package.
 Proposals for phoskintime: a config key for the starting fraction (P-1), a separate drive grid (P-2), an error for a missing
 drive value (P-3), no git commit recorded when the package is not in its own checkout (P-6).
 
+## phoskintime-vis 0.4.0
+
+Seen with invented bundles; details in [VIEWING_A_RUN](VIEWING_A_RUN.md).
+
+| id | finding | effect |
+|---|---|---|
+| V-1 | Prescribed rows (a conserved pool) are counted and drawn as observations: the bundle does not mark them. | The headline R² of a one-site run is inflated. |
+| V-2 | Trajectories hold only the observation times, joined by straight lines. | A peak between measured times is not visible. |
+| V-3 | An unused mRNA state is drawn. | A flat line that means nothing. |
+
+Proposals: a flag for prescribed rows in the bundle schema (V-1) and a dense model trajectory in the bundle (V-2).
+
 ## This kit
 
 - A bundle records its run folder name and the hash of its `ms.csv`, but no study key. `register` therefore compares the run id
