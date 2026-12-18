@@ -37,10 +37,10 @@ def test_the_release_files_pass_once_dated_and_pinned(good):
     assert cr.main(["v0.1.0", str(good)]) == 0
 
 
-def test_the_repository_today_is_not_releasable():
-    """The date is not set and phoskintime comes from a git commit: both must stop a release."""
-    found = " | ".join(cr.problems("v0.1.0", ROOT))
-    assert "RELEASE-DATE" in found and "not from a package index" in found and "pinned exactly" in found
+def test_the_repository_dependencies_are_releasable():
+    """phoskintime is pinned exactly and locked from PyPI; the only thing left before a tag may be the release date."""
+    found = cr.problems("v0.1.0", ROOT)
+    assert all("RELEASE-DATE" in p or "date" in p for p in found), found
 
 
 @pytest.mark.parametrize("tag", ["0.1.0", "v0.1", "v0.1.0-rc1"])
