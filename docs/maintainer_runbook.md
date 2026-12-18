@@ -78,3 +78,33 @@ gh repo edit $R --homepage https://bibymaths.github.io/phoskintime-models/
 ```bash
 uvx pre-commit install
 ```
+
+## Release
+
+A `v*` tag cannot be moved or deleted once pushed (the tag ruleset above). Release only from `main`, after its CI has passed.
+
+1. **Pin a released phoskintime.** In `pyproject.toml` replace the git pin with `phoskintime==0.7.1` (and remove
+   `[tool.hatch.metadata] allow-direct-references`) once 0.7.1 is on PyPI, then `uv lock` and run the tests.
+2. **Set the date.** Replace `RELEASE-DATE` in `CHANGELOG.md` with the day of the tag (`YYYY-MM-DD`), and add
+   `date-released: YYYY-MM-DD` to `CITATION.cff`. Version 0.1.0 is already in `pyproject.toml`,
+   `src/pktmodels/__init__.py` and `CITATION.cff`.
+3. **Check, on the merged `main`:**
+
+```bash
+git switch main && git pull
+GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1000000 uv run --locked --extra dev pytest -q
+uv run --locked pkt-models verify
+python3 tools/check_public_safe.py
+grep -q "RELEASE-DATE" CHANGELOG.md && echo "date not set"
+```
+
+4. **Tag and publish** (an annotated tag; use `-s` instead of `-a` if you sign with a key; the release body is the release notes):
+
+```bash
+git tag -a v0.1.0 -m "phoskintime-models 0.1.0"
+git push origin v0.1.0
+gh release create v0.1.0 --verify-tag --title "phoskintime-models 0.1.0" --notes-file release-notes/v0.1.0.md
+```
+
+A release attaches no bundle and no data: the source archives GitHub makes hold only tracked files, which the public-safety
+check covers.
