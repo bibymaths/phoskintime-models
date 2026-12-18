@@ -3,7 +3,7 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
-## [0.1.0] - RELEASE-DATE
+## [0.1.0] - 2026-12-19
 
 First release. No model is registered publicly: `models/` holds no run, and the one fitted run (Vujanac et al. 2026,
 fitted under an assumed drive) is registered privately and stays out of git. Works with phoskintime 0.7.1, ChronosPTM
