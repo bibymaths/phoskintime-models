@@ -29,6 +29,10 @@ API 1.1 and phoskintime-vis 0.4.0 (see the release notes for what was run agains
 - `pkt-models export-public`, `index`, `verify` (CI checks every registered run and licence record).
 - Licence records (`licences/<key>.toml`), a public-safety check and pre-commit hooks that keep papers, data and
   `private/` out of git.
+- The kit works on the registry it is run in: `PKT_MODELS_ROOT`, else the nearest folder with `runs/` and `licences/`
+  at or above the working folder, else the clone. So it can be installed from PyPI.
+- Release workflow on a `v*` tag: `tools/check_release.py`, tests, build, a smoke test of the installed wheel, the GitHub
+  release, and PyPI by trusted publishing. `.zenodo.json` for Zenodo; ORCID in `CITATION.cff`.
 - Documentation site: flow, contracts, licensing, open-licence study checklist, model repositories (design), gaps,
   worked example, viewing a run.
 
@@ -41,4 +45,3 @@ API 1.1 and phoskintime-vis 0.4.0 (see the release notes for what was run agains
 - `build` refuses a study with conditions: the run spec has no drive per condition yet.
 - phoskintime limits worked around and listed in `docs/GAPS.md` (P-1 to P-10), among them the fixed starting fraction
   under `initial_condition_policy = "data"` and a blank drive value read as 1.
-- The kit is used from a clone of this repository; it is not on PyPI.
