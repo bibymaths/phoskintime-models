@@ -938,7 +938,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/05/bb/b22e661b6ec3fa8e8
 [[package]]
 name = "phoskintime"
 version = "0.7.1"
-source = { git = "https://github.com/bibymaths/phoskintime.git?rev=cb8e9b9c021e985e3491366a8133128270eb6903#cb8e9b9c021e985e3491366a8133128270eb6903" }
+source = { git = "https://github.com/bibymaths/phoskintime.git?rev=d2d8ba4ae5fe04a9bcb977d56f8cd6ec841cef6c#d2d8ba4ae5fe04a9bcb977d56f8cd6ec841cef6c" }
 dependencies = [
     { name = "h5py" },
     { name = "jinja2" },
@@ -997,7 +997,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "pandas" },
-    { name = "phoskintime", git = "https://github.com/bibymaths/phoskintime.git?rev=cb8e9b9c021e985e3491366a8133128270eb6903" },
+    { name = "phoskintime", git = "https://github.com/bibymaths/phoskintime.git?rev=d2d8ba4ae5fe04a9bcb977d56f8cd6ec841cef6c" },
     { name = "pytest", marker = "extra == 'dev'" },
 ]
 provides-extras = ["dev"]

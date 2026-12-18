@@ -20,8 +20,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 requires-python = "==3.14.*"        # phoskintime 0.7.x requires exactly 3.14
-# phoskintime 0.7.1 is not on PyPI yet: pinned to a develop commit. Replace with "phoskintime==0.7.1" once it is released.
-dependencies = ["phoskintime @ git+https://github.com/bibymaths/phoskintime.git@cb8e9b9c021e985e3491366a8133128270eb6903", "pandas"]
+# phoskintime 0.7.1, the v0.7.1 tag (d2d8ba4). Replace with "phoskintime==0.7.1" once the PyPI upload appears.
+dependencies = ["phoskintime @ git+https://github.com/bibymaths/phoskintime.git@d2d8ba4ae5fe04a9bcb977d56f8cd6ec841cef6c", "pandas"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"
