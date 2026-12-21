@@ -3,6 +3,26 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+Needs a phoskintime with `phoskintime.study` (not released; the pin stays 0.7.1 until it is) and, for `fetch`, a ptmweave
+with `map`.
+
+### Changed
+- `build` writes one study folder for `phoskintime.study` (config, mechanism, `data.xlsx`, `network/`) from the run spec,
+  and checks it. The text edits of the project template are gone.
+- `fetch` writes `data.xlsx` (named time columns, `meta`, `conditions`) with canonical ptmweave ids, and `long.csv` for
+  ptmcurve. `site_rows.csv` and `--allow-imputed` are gone; imputed points are always left out and counted.
+- `register` takes the study folder, checks it against bundle, spec and data, and writes run card version 4.
+- Run specs need `[network]`; the specs in `runs/` are records of earlier runs and are not built any more.
+
+### Added
+- Several kinases and conditions in one study.
+- Network from `ptmweave build` or a folder; its licences and hashes on the card; `--public` follows its terms.
+- `register --allow-unconverged` and `--unfitted`.
+- `examples/study_demo/` (invented).
+
+### Fixed
+- A second value for one site and time was silently dropped by the old conversion; it is now refused.
+
 ## [0.1.0] - 2026-12-19
 
 First release. No model is registered publicly: `models/` holds no run, and the one fitted run (Vujanac et al. 2026,

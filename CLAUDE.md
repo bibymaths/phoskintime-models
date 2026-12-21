@@ -16,6 +16,7 @@ Repos: **phoskintime** (library) and **phoskintime-vis** (viewer) are published 
 
 ## Commands
 `pkt-models pack | fetch | build | register [--public] | export-public | index | verify`; `pytest`.
+`build` writes a `phoskintime.study` folder (under `work/` or `private/`); it needs the phoskintime release that has it.
 Python 3.14 only (phoskintime==0.7.1 from PyPI; import it only through `src/pktmodels/pkt.py`). The optional ETL parity test needs a chronosptm checkout and pandas<3.
 
 ## Where things are

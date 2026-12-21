@@ -6,36 +6,34 @@
 
 **3. Ingest into ChronosPTM** (owner action; the kit never touches the DB). Copy the pack to the chronosptm assets folder (DVC-tracked per its `docs/curating_studies.md`), run its ingest. Its KNOWN_ISSUES marks the problems that stopped `ingest.py` as fixed (see GAPS). `ingest.py` takes **every** new folder under its assets, so never put a scenario pack there. Only the pack's `data.csv` and `metadata.json` go in; the paper never does.
 
-**4. Fetch** (`pkt-models fetch`). Read records back from `/api/v1/visualize?key=` (or a saved JSON of them) and convert to PhosKinTime's `ms.csv` rows under `docs/CONTRACTS.md`: FC = 2^log2fc, a baseline column added at the pack's `baseline_time`, times to minutes, `S473` -> `S_473`, imputed values refused. Errors go to `errors.csv`, conditions to a `Condition` column and `conditions.csv`. `data_ref.json` records a hash of the records used and their source: `--emulate` writes `"source": "emulated-chronosptm-etl"` and `"emulated": true`, never `"chronosptm"`.
+**4. Fetch** (`pkt-models fetch`). Read records back from `/api/v1/visualize?key=` (or a saved JSON of them) and write them as the data of a study folder, under `docs/CONTRACTS.md`:
 
-Real records: `pkt-models fetch --pack PACK --api URL --out DIR`. The study is found by the pack's study key through `/api/v1/studies?key=`, which returns only studies stored as `<KEY>` or `<KEY>: description`; there is no numeric id to type. The fetch is refused, and nothing is written, unless `/health` reports API 1.1 (or a later 1.x), exactly one study comes back, its name, `disease_doid`, `condition`, licence, DOI, source, baseline time and units, and its 1.1 fields `key`, `baseline_time`, `time_unit`, `impute`, `redistribute` and `conditions`, equal the pack's (a missing one counts as a mismatch; `redistribute` may be null only if the pack does not state it), every record names that study, and the records have the pack's proteins, sites, conditions and times. It needs ChronosPTM API 1.1 (chronosptm `da033c8` or later). `data_ref.json` records `api_version` and `api_mode`. Values are not compared, so compare the fetched series with the pack's emulated one before building. Emulated records are for local checks and method work; a run meant to last should be refitted from real ones.
+- `data.xlsx`: sheet `phospho`, one row per canonical site id (and condition, replicate), one column per time **named by its value**; sheet `meta` declaring `time_unit` and `value_type` (`log2_fc`, as served); sheet `conditions` when the study names them.
+- `long.csv`: the same observations as ptmcurve's long table, for a study that uses ptmcurve bundles as its data.
+- `errors.csv`, `data_ref.json` (hash of the records, their source, what was left out).
 
-**5. Build** (`pkt-models build`). `runs/<id>.toml` + fetched rows -> a PhosKinTime project (config, inputs, mechanism copy). Every library call goes through `pktmodels.pkt`, the one module that imports phoskintime (its `networkmodel.run.api` since 0.7.1). Give `--out` as an absolute path (GAPS P-5). Optional keys of the run spec:
+Ids come from `ptmweave map` (`--mapping TABLE` with `uniprot`, `gene` for an offline run). Sites that do not map are left out, counted and listed; imputed points are left out and counted; the baseline observation (log2 fold change 0) is added. `--emulate` writes `"source": "emulated-chronosptm-etl"`, never `"chronosptm"`.
 
-| key | values | note |
-|---|---|---|
-| `[fit] observation_model` | `linear_fc_mse` (default), `log_fc_gaussian` | the matching priors file is chosen with it |
-| `[fit] initial_condition_policy` | `data` (default), `model_defaults` | `data` caps the fold change at about 3.3 for one site (GAPS P-1); either start is an assumption |
-| `[fit] exports` | `none` (default), `all`, or a comma list of `standards`, `webapp` | what a run writes after its bundle; the library's own default is `all` (GAPS P-10) |
-| `[prescribed.drive] grid_min` | extra drive times in minutes, e.g. `[0, 5, 10, 30]` | the drive only; data rows stay blank there. A blank *drive* value would silently become 1 (GAPS P-3) |
+Real records: `pkt-models fetch --pack PACK --api URL --out DIR`. The study is found by the pack's study key through `/api/v1/studies?key=`; the fetch is refused, and nothing written, unless `/health` reports API 1.1 (or a later 1.x), exactly one study comes back and its fields equal the pack's, every record names that study, and the records have the pack's proteins, sites, conditions and times. Values are not compared, so compare the fetched series with the pack's emulated one before building.
 
-A drive that was **measured** is data, so it comes from ChronosPTM as a study of its own, with its own key, pack and licence record:
+**5. Build** (`pkt-models build runs/<id>.toml FETCHED --out work/<id>`). Writes one study folder for `phoskintime.study`: `config.toml`, `mechanism.toml`, `data.xlsx`, `network/` (ptmweave-network/1), then runs `study check`. Every setting is written from the run spec; no text is patched. The folder lives under `work/` or `private/`, never in the tracked registry. Needs a phoskintime with `phoskintime.study` (not released yet; 0.7.1 does not have it).
 
-```toml
-[prescribed.drive]
-kind = "measured"
-study_key = "Author2026_Fig2_pKINASE"
-gene = "JAK1"
-site = "Y_1034"
-note = "why this site stands for the kinase activity"
-```
+| run spec | content |
+|---|---|
+| `[run]` | `id`, `study_key`, `kinase` (the default drive node) |
+| `[model] mechanism` | a mechanism file, format `phoskintime-mechanism/2` |
+| `[network]` | exactly one of `path = "..."`, `sources = [...]` + `min_evidence` (+ `expand`) for `ptmweave build`, or `none = true` (the mechanism states the basal terms; the run card says "no network") |
+| `[prescribed]` | `protein_pool = "conserved"` |
+| `[prescribed.drive]` | one table, or `[[prescribed.drive]]` with `node` and `condition` for several kinases and conditions. `kind = "exp_decay"` (`k_per_min`, `grid_min`, `note`) or `"measured"` (`study_key`, `ptm_id`) |
+| `[fit]` | `seed`, `n_starts`, `observation_model`, `initial_condition_policy` (default: the study template's, `per_layer`; GAPS P-1), `exports` (default `none`) |
+| `[config.<table>]` | any other PhosKinTime config key, written as TOML |
 
-Fetch it like any study and pass its folder: `pkt-models build SPEC FETCHED --drive DRIVE_FETCHED --out DIR`, and the same `--drive` for `register`. Its fold changes are used as they are. The build is refused if the drive has no value at one of the data times, starts at another time, or has a value that is not above 0; nothing is interpolated. Drive times after the last data point are left out. That the site is proportional to the kinase activity stays an assumption, and the run card says so.
+A drive that was **measured** is data: it comes from ChronosPTM as a study of its own, with its own key, pack and licence record, and is passed with `--drive DRIVE_FETCHED` to `build` and `register`. It is used at its own values; a data time without a drive value is refused, nothing is interpolated. That the site is proportional to the kinase activity stays an assumption.
 
-**6. Fit** with the library (`api.problem`, `api.run`, `api.make_bundle`) or `phoskintime run`, from a script file with a `__main__` guard and with the `GLIBC_TUNABLES` setting from the README. The fit is the owner's decision (phoskintime hard rule: no full workflows on real data in automated sessions).
+**6. Fit.** The owner's step. `build` prints the command (`phoskintime.study.run(folder, runs/<id>)`); the run folder is named after the run id. A real study is not fitted in an automated session.
 
-**7. Register** (private by default; `--public` needs a licence that allows it, docs/LICENSING.md) (`pkt-models register`). `api.check_bundle` must pass; the bundle's run id, the study key and the input series must match the spec and the fetched folder; synthetic bundles are refused; `--public` also refuses emulated records, records from a file, a missing attribution, and a bundle that names a home folder (docs/LICENSING.md), and writes `DATA_LICENSE.md` beside the bundle; the bundle, run spec and mechanism are copied with `RUN_CARD.json` to `private/models/<study>/<run>/` (gitignored, because a bundle embeds its input series) or, with `--public`, to `models/<study>/<run>/`. The card holds the hashes, the data source (real ChronosPTM or emulated), the drive and the starting fraction marked "assumed, not measured", and the observation model. Each place has its own index (`private/models/index.json`, `index.json`). Registered runs are immutable, and a run id cannot be used in both places. `pkt-models verify` re-checks both.
+**7. Register** (`pkt-models register runs/<id>.toml BUNDLE FETCHED STUDY_DIR`; private by default). Refused unless `check_bundle` passes, the bundle schema is a known one (1.2 to 1.6), and bundle, spec, study folder and fetched folder belong together. Synthetic bundles are refused. A run that stopped with "budget exhausted, not converged" needs `--allow-unconverged`, and its card says so first. A run with nothing fitted needs `--unfitted`; it is kept under `private/unfitted/` (or `unfitted/`) and never listed as a model. `--public` also refuses emulated records, records from a file, a missing attribution, a network whose terms forbid it, and a bundle that names a home folder, and writes `DATA_LICENSE.md`. The card holds the hashes, the data source, the network's licences and sha256, the assumed drive and starting state, the parameters that were not fitted, unobserved TFs and left-out edges. Registered runs are immutable. `pkt-models verify` re-checks them.
 
-**8. View.** Open the `.pkt.zip` in phoskintime-vis, which re-checks every file's hash and the table schemas first. `api.check_bundle` is not a substitute for opening it. For the explorer, unzip the project and `phoskintime app --workspace <folder>`.
+**8. View.** Open the `.pkt.zip` in phoskintime-vis, which re-checks every file's hash and the table schemas first. `api.check_bundle` is not a substitute for opening it. 
 
 Why no phoskintime-data: ChronosPTM stores the series with study/gene/site/time and serves them over an API, and the pack + `data_ref.json` hash make a fit reproducible from it. Since API 1.1 it also stores the baseline time, the time unit, errors and conditions; the pack metadata still carries the units of the readout, and the kit compares both.

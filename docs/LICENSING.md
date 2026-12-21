@@ -22,7 +22,10 @@ What the tools do with it:
     bundle, with the link to the licence, the origin of the values and what was changed (fold change, minutes);
   - records that the kit read from the ChronosPTM API itself, not from a file and not emulated;
   - a bundle without paths to a home folder (next section);
-  - the same for the study of a measured drive, if the run uses one.
+  - the same for the study of a measured drive, if the run uses one;
+  - a network that allows it. A bundle carries the study's `network/`. If its manifest says `non_commercial` or
+    `no_redistribution`, or does not state both, publishing is refused unless the study's licence record says
+    `accepts_non_commercial_network = true` or `accepts_no_redistribution_network = true`. That is the owner's decision.
 - `private/` and `*.pdf`, `*.xlsx` are gitignored. Papers, supplements and the working digitized files stay local.
 
 ## Public runs: work in a neutral folder

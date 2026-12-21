@@ -15,10 +15,12 @@ Fitted [PhosKinTime](https://github.com/bibymaths/phoskintime) models, and nothi
 
 **Status: functional, and tried on one real study.**
 
-- *Tested automatically, with invented data:* packing, the emulated ChronosPTM processing, building a project, the checks that
+- *Tested automatically, with invented data:* packing, the emulated ChronosPTM processing, building a study folder, the checks that
   refuse bad input, registration with stand-in bundles, and fetching from a fake local server.
 - *Tried by hand, with invented data:* opening a bundle in the viewer and the app.
-- *Run once by the owner on a real study:* fetching from a running ChronosPTM, fitting, and private registration.
+- *Run once by the owner on a real study,* with release 0.1.0 and phoskintime 0.7.1: fetching from a running ChronosPTM, fitting, and private
+  registration.
+- *This branch:* `build` needs `phoskintime.study`, which no phoskintime release has yet ([example](https://github.com/bibymaths/phoskintime-models/blob/main/docs/WORKED_EXAMPLE.md)).
 - **No model is published here yet**, and nothing has been registered publicly. Passing tests and a finished run say nothing about
   whether a model is right.
 
@@ -34,11 +36,14 @@ These repositories take a published time course to a fitted model that can be op
 |---|---|
 | [chronosptm](https://github.com/bibymaths/chronosptm) | data service: stores curated PTM time series with their source and licence, and serves them over an API |
 | [phoskintime](https://github.com/bibymaths/phoskintime) | modelling library: builds a model, fits it and writes a run bundle |
+| [ptmweave](https://github.com/bibymaths/ptmweave) | builds PTM and regulatory networks for the measured sites, with the licence of every edge |
+| [ptmlink](https://github.com/bibymaths/ptmlink) | predicts which enzymes modify a site (in development, nothing released) |
+| [ptmcurve](https://github.com/bibymaths/ptmcurve) | fits curves with uncertainty to sparse PTM time series |
 | [phoskintime-ude](https://github.com/bibymaths/phoskintime-ude) ([doi](https://doi.org/10.5281/zenodo.25448816)) | finds what a fitted model misses, with its parameters frozen |
 | [phoskintime-models](https://github.com/bibymaths/phoskintime-models) | the `pkt-models` kit that connects the others, and the register of fitted models |
 | [phoskintime-vis](https://github.com/BioVisForge/phoskintime-vis) | offline viewer for run bundles |
 
-The order of work: curated series → study pack → chronosptm → fetch → phoskintime fit → run bundle → registration and viewer.
+The order of work: curated series → study pack → chronosptm → fetch → study folder (data, mechanism, network) → phoskintime fit → run bundle → registration and viewer.
 Study data stay under their publishers' licences; the code licence of a repository does not cover them.
 
 ## Layout

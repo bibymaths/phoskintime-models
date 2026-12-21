@@ -11,16 +11,28 @@ def api():
     return _api
 
 
-def config_text(template: str, settings: dict) -> str:
-    """The library's config.toml template with ``key = value`` lines replaced (`run.example.config_text`)."""
-    from phoskintime.networkmodel.run.example import config_text as _config_text
-    return _config_text(template, settings)
-
-
 def shipped_file(name: str):
     """Path of a file the library ships, such as a priors file (`config_loader.shipped_file`)."""
     from phoskintime.config_loader import shipped_file as _shipped_file
     return _shipped_file(name)
+
+
+def study():
+    """`phoskintime.study` (init, load, check, run). phoskintime 0.7.1 has none: the release that adds it is needed."""
+    try:
+        from phoskintime import study as _study
+    except ImportError:
+        raise RuntimeError("the installed phoskintime has no `phoskintime.study` (0.7.1 has none); install the release "
+                           "that has study folders") from None
+    return _study
+
+
+def has_study() -> bool:
+    try:
+        study()
+    except RuntimeError:
+        return False
+    return True
 
 
 def kinase_drive():
