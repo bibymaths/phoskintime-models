@@ -50,23 +50,18 @@ released). Check each again on the release before the pin moves. "Run" = run her
 | P-13 | A study run records the mechanism's absolute path (`metadata.json` `study.config_set`), and the study template's README names the folder's absolute path. The bundle carries the folder. | Part of P-9. The kit overwrites the README. | Record paths relative to the study folder. |
 | P-14 | `docs/ecosystem/CONTRACTS.md` was not found (GitHub, or the working copy). | The kit follows the contract text it was given, `common/bundle/contract/` and `docs/Documentation/study.md`. | Add the file, or name the right one. |
 
-## ptmweave
+## ptmweave 0.2.0
+
+The kit pins the released 0.2.0 for `map` and `build`. Checked on 2026-12-22: `map` offline with an invented mapping table
+(tests); `build --sources omnipath --min-evidence curated --expand upstream:1` against the public downloads of that day, for
+one real site id with invented values, then the kit's `build` and `study check`.
 
 | id | finding | effect |
 |---|---|---|
-| W-1 | `ptmweave map` (`map_entities`) is in a working branch, not in the release on PyPI (0.1.0), and the branch still reports 0.1.0. | `fetch` needs it for canonical ids. The kit does not list ptmweave as a dependency; install it from that branch. Release it under a new version. |
+| W-2 | The OmniPath network of that build is flagged `no_redistribution` (some terms do not allow it or are unknown). | `register --public` refuses such a study unless its licence record says `accepts_no_redistribution_network = true`: the owner's decision. |
+| W-3 | A network with upstream regulators holds many kinases (21 in that build), and phoskintime refuses a kinase with neither protein data nor a declared input. | Each needs a drive in the run spec or protein data; `fetch` reads PTM sites only. The kit assumes no drive on its own. |
 
-## phoskintime-vis 0.4.0
-
-Seen with invented bundles; details in [VIEWING_A_RUN](VIEWING_A_RUN.md).
-
-| id | finding | effect |
-|---|---|---|
-| V-1 | Prescribed rows (a conserved pool) are counted and drawn as observations: the bundle does not mark them. | The headline R² of a one-site run is inflated. |
-| V-2 | Trajectories hold only the observation times, joined by straight lines. | A peak between measured times is not visible. |
-| V-3 | An unused mRNA state is drawn. | A flat line that means nothing. |
-
-Proposals: a flag for prescribed rows in the bundle schema (V-1) and a dense model trajectory in the bundle (V-2).
+The `kinase_library` source needs ptmlink, which is not on PyPI. It is in no example, and was not run.
 
 ## This kit
 

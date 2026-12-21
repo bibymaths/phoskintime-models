@@ -1,14 +1,13 @@
 """What `pkt-models build` puts in a study folder: the sheets, the drives, the settings. Invented numbers."""
 import tomllib
-import numpy as np, pytest
+import numpy as np, pandas as pd, pytest
 from pktmodels import build, cli, pkt, weave
 from pktmodels.util import ROOT
 from tests import studykit as S
 
 GRID = [0, 5, 10, 15, 30, 60, 120, 180]
 DATA_MIN = [0.0, 15.0, 60.0, 120.0, 180.0]
-needs_study = pytest.mark.skipif(not (pkt.has_study() and weave.available()),
-                                 reason="needs a phoskintime with phoskintime.study and a ptmweave with map")
+needs_study = pytest.mark.skipif(not pkt.has_study(), reason="needs a phoskintime with phoskintime.study")
 
 
 def _tables(tmp_path, s, recs=None, drive=None):
@@ -158,10 +157,24 @@ def test_a_drive_is_declared_once_by_the_spec_or_by_the_mechanism(tmp_path):
     build._one_drive_source(S.spec(), S.MECH)
 
 
+def test_ids_come_from_ptmweave_map(tmp_path):
+    """ptmweave itself, offline, with a mapping table of invented ids."""
+    table = pd.DataFrame({"uniprot": ["P00001"], "gene": ["GENEA"]})
+    got = weave.mapper(table, cache=tmp_path, offline=True)(pd.DataFrame(
+        [{"uniprot": "P00001", "residue": "Y", "position": "10", "ptm": "Phosphorylation"},
+         {"uniprot": "Q99999", "residue": "S", "position": "1", "ptm": "Phosphorylation"}]))
+    assert got.id[0] == "P00001-Y-10-phospho" and got.status.tolist() == ["ok", "unknown"]
+
+
+def test_the_example_network_is_a_valid_ptmweave_network(tmp_path):
+    from ptmweave.cli import main
+    S.example.write_network(tmp_path / "network")
+    assert main(["check", str(tmp_path / "network")]) in (0, None)
+
+
 @needs_study
 def test_a_blank_drive_value_fails_study_check(tmp_path):
     """phoskintime up to 0.7.1 read it as 1 and said the inputs were valid (docs/GAPS.md P-3)."""
-    import pandas as pd
     study_dir, _ = S.example.build_demo(tmp_path)
     sheets = pd.read_excel(study_dir / "data.xlsx", sheet_name=None)
     p = sheets["protein"]; p.loc[p.protein == "K00001", p.columns[3]] = np.nan

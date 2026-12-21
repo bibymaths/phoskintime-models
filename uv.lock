@@ -987,6 +987,7 @@ dependencies = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "phoskintime" },
+    { name = "ptmweave" },
     { name = "tomlkit" },
 ]
 
@@ -1005,6 +1006,7 @@ requires-dist = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "phoskintime", specifier = "==0.7.1" },
+    { name = "ptmweave", specifier = "==0.2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "tomlkit" },
 ]
@@ -1139,6 +1141,23 @@ wheels = [
 [package.optional-dependencies]
 fast = [
     { name = "speedups" },
+]
+
+[[package]]
+name = "ptmweave"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "jsonschema" },
+    { name = "networkx" },
+    { name = "pandas" },
+    { name = "platformdirs" },
+    { name = "pyarrow" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/38/c3/d016a66c521226b178ac6bd4bad25c7c5a1cff5e59c2397548372830cbfe/ptmweave-0.2.0.tar.gz", hash = "sha256:0063ef9ec67024c7e72aca3d8417ac956369487bb6e39344f988fa75d76252e9", size = 207615, upload-time = "2026-12-21T23:07:10.104Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/47/81/45bdc246d7a8651049d4377a8ab7f498f4ec887889edaa76a7b3bb646c8f/ptmweave-0.2.0-py3-none-any.whl", hash = "sha256:d16f006d7b3f7bec83d6a74c222aa634f7126fe9ca30ff50903234f709294097", size = 68865, upload-time = "2026-12-21T23:07:09.085Z" },
 ]
 
 [[package]]

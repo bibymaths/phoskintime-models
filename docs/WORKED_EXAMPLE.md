@@ -2,7 +2,7 @@
 
 Everything in `examples/study_demo/` is invented: the protein, the site, the numbers, the network. It shows the files and the steps, not biology.
 
-It needs a phoskintime with `phoskintime.study` and a ptmweave with `map`; neither is released yet (GAPS).
+It needs a phoskintime with `phoskintime.study`, which is not released yet (GAPS). ptmweave 0.2.0 comes with the kit.
 
 ```bash
 python examples/study_demo/example.py                      # 1. pack, emulated fetch, build, `study check`
@@ -25,7 +25,7 @@ Build and `study check`; the fit (converged); private registration; `pkt-models 
 
 ## Not run
 
-The fit on the released phoskintime (there is none yet), `ptmweave build` against real databases, anything public, and any real study.
+The fit on the released phoskintime (there is none yet), a fit on a network from real databases (its build and `study check` were run, GAPS W-2), anything public, and any real study.
 
 ## Real runs
 

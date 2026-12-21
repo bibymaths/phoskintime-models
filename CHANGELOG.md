@@ -3,8 +3,8 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
-Needs a phoskintime with `phoskintime.study` (not released; the pin stays 0.7.1 until it is) and, for `fetch`, a ptmweave
-with `map`.
+Needs a phoskintime with `phoskintime.study` (not released; the pin stays 0.7.1 until it is). Depends on ptmweave 0.2.0
+for canonical ids and networks.
 
 ### Changed
 - `build` writes one study folder for `phoskintime.study` (config, mechanism, `data.xlsx`, `network/`) from the run spec,

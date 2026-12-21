@@ -22,7 +22,7 @@ Real records: `pkt-models fetch --pack PACK --api URL --out DIR`. The study is f
 |---|---|
 | `[run]` | `id`, `study_key`, `kinase` (the default drive node) |
 | `[model] mechanism` | a mechanism file, format `phoskintime-mechanism/2` |
-| `[network]` | exactly one of `path = "..."`, `sources = [...]` + `min_evidence` (+ `expand`) for `ptmweave build`, or `none = true` (the mechanism states the basal terms; the run card says "no network") |
+| `[network]` | exactly one of `path = "..."`, `sources = [...]` + `min_evidence` (+ `expand`) for `ptmweave build` (fetch them first with `ptmweave fetch`; `kinase_library` needs ptmlink, not on PyPI), or `none = true` (the mechanism states the basal terms; the run card says "no network") |
 | `[prescribed]` | `protein_pool = "conserved"` |
 | `[prescribed.drive]` | one table, or `[[prescribed.drive]]` with `node` and `condition` for several kinases and conditions. `kind = "exp_decay"` (`k_per_min`, `grid_min`, `note`) or `"measured"` (`study_key`, `ptm_id`) |
 | `[fit]` | `seed`, `n_starts`, `observation_model`, `initial_condition_policy` (default: the study template's, `per_layer`; GAPS P-1), `exports` (default `none`) |

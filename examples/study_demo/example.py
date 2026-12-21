@@ -4,7 +4,7 @@
     <the printed command>                                      # the fit: you run it
     python examples/study_demo/example.py register <bundle>    # register it privately
 
-Needs a phoskintime with `phoskintime.study` and a ptmweave with `map`. Everything is written under work/example/ (ignored
+Needs a phoskintime with `phoskintime.study`. Everything is written under work/example/ (ignored
 by git), which is its own small registry, so nothing reaches the real one. ChronosPTM is emulated offline: a real study
 uses `pkt-models fetch --api`."""
 import json, shutil, sys
@@ -29,6 +29,8 @@ def write_network(folder: Path, acc=ACC, kinase=KINASE) -> None:
                    "licence": "CC0"}]).to_csv(folder / "edges.csv", index=False)
     (folder / "manifest.json").write_text(json.dumps({
         "format": "ptmweave-network/1", "ptmweave_version": "none: written by the example",
+        "created": "2026-01-01T00:00:00+00:00", "input": {"file": "invented", "sha256": "0" * 64, "rows": 1}, "sources": {},
+        "filters": {}, "unmapped": [], "counts": {"nodes": 3, "edges": 1},
         "licences": {"licences": ["CC0"], "non_commercial": False, "no_redistribution": False}}, indent=2) + "\n")
 
 
