@@ -2,7 +2,7 @@
 
 Everything in `examples/study_demo/` is invented: the protein, the site, the numbers, the network. It shows the files and the steps, not biology.
 
-It needs a phoskintime with `phoskintime.study`, which is not released yet (GAPS). ptmweave 0.2.0 comes with the kit.
+It needs a phoskintime with `phoskintime.study`, which is not released yet (GAPS). ptmweave 0.2.1 comes with the kit.
 
 ```bash
 python examples/study_demo/example.py                      # 1. pack, emulated fetch, build, `study check`

@@ -40,6 +40,11 @@ SPEC_KEYS = {"run": {"id", "study_key", "kinase", "gene"}, "model": {"mechanism"
              "prescribed.drive": {"node", "condition", "kind", "k_per_min", "grid_min", "note", "study_key", "ptm_id"}}
 
 
+# [networkmodel] keys that phoskintime.study sets from the folder
+STUDY_OWNED = {"ms", "rna", "kinase_net", "tf_net", "mechanism", "time_unit", "output_dir", "dataset_manifest",
+               "noise_sd_file", "timepoints"}
+
+
 def check_spec(spec: dict) -> None:
     """An unknown table or key is an error, never ignored."""
     if unknown := sorted(set(spec) - {"run", "model", "network", "prescribed", "fit", "config"}):
@@ -209,6 +214,8 @@ def settings(spec: dict, prescribed: list[str]) -> dict[str, dict]:
         if table == "networkmodel" and (twice := sorted(set(values) & (set(FIT_KEYS) | {"prescribed", "prior_file"}))):
             raise ValueError(f"[config.networkmodel] {twice}: set by [fit] or [prescribed], not twice")
         out.setdefault(table, {}).update(values)
+    if owned := sorted(STUDY_OWNED & set(spec.get("config", {}).get("networkmodel", {}))):
+        raise ValueError(f"[config.networkmodel] {owned}: the study folder sets these; phoskintime refuses them in config.toml")
     if workbook := sorted({"kinopt", "tfopt"} & set(out["networkmodel"])):
         raise ValueError(f"[config.networkmodel] {workbook}: phoskintime.study sets these empty, so a study folder cannot "
                          "take a KinOpt or TFOpt workbook (docs/GAPS.md P-11)")

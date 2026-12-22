@@ -49,10 +49,11 @@ released). Check each again on the release before the pin moves. "Run" = run her
 | P-12 | `phoskintime mechanism convert` fails on a format-1 mechanism without synthesis (`models/stat5_pulse.toml`): it adds a `synth` assignment that reads `{A}`, an undeclared group. | The kit's mechanism cannot be converted; specs that name it cannot be built with the new release. | Add `synth` only when the file declares a synthesis reaction. |
 | P-13 | A study run records the mechanism's absolute path (`metadata.json` `study.config_set`), and the study template's README names the folder's absolute path. The bundle carries the folder. | Part of P-9. The kit overwrites the README. | Record paths relative to the study folder. |
 | P-14 | `docs/ecosystem/CONTRACTS.md` was not found (GitHub, or the working copy). | The kit follows the contract text it was given, `common/bundle/contract/` and `docs/Documentation/study.md`. | Add the file, or name the right one. |
+| P-15 | `study check` warns three times on every study without KinOpt and TFOpt workbooks (two "result file not found: ''", one `edge_without_alpha`). | A CI job that fails on any warning fails on every such study. The kit's test allows these three only. | No warning when the study declares no KinOpt or TFOpt input. |
 
-## ptmweave 0.2.0
+## ptmweave 0.2.1
 
-The kit pins the released 0.2.0 for `map` and `build`. Checked on 2026-12-22: `map` offline with an invented mapping table
+The kit pins the released 0.2.1 for `map` and `build`. Checked on 2026-12-22: `map` offline with an invented mapping table
 (tests); `build --sources omnipath --min-evidence curated --expand upstream:1` against the public downloads of that day, for
 one real site id with invented values, then the kit's `build` and `study check`.
 

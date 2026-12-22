@@ -3,7 +3,7 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
-Needs a phoskintime with `phoskintime.study` (not released; the pin stays 0.7.1 until it is). Depends on ptmweave 0.2.0
+Needs a phoskintime with `phoskintime.study` (not released; the pin stays 0.7.1 until it is). Depends on ptmweave 0.2.1
 for canonical ids and networks.
 
 ### Changed

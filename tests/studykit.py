@@ -73,11 +73,11 @@ def write_study(folder, s, fetched, drive=None, network=True):
 
 
 def write_bundle(path, study_dir, run_id, *, folder="/somewhere", schema="1.6", fitted=True, starts=None, accepted=1,
-                 exhausted=0, warnings=()):
+                 exhausted=0, warnings=(), extra=None):
     study_dir = Path(study_dir)
     files = register._folder_files(study_dir)
     manifest = {"bundle_schema": schema, "fitted": fitted, "warnings": [{"code": c} for c in warnings],
-                "study": {"files_sha256": files, "network": "network" if (study_dir / "network").is_dir() else None}}
+                "study": {"files_sha256": files, "network": "network" if (study_dir / "network").is_dir() else None}, **(extra or {})}
     meta = {"output_directory": f"{folder}/runs/{run_id}", "multistart": {
         "starts": starts or [{"selected_best": True, "convergence_status": "converged"}], "accepted_starts": accepted,
         "budget_exhausted": exhausted}}

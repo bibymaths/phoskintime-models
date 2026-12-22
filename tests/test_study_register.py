@@ -212,6 +212,12 @@ def test_card_records_the_network_and_its_hashes_or_no_network(reg):
 
 # --- the card ---
 
+def test_card_records_the_network_input_and_removed_parameters_when_the_bundle_names_them(reg):
+    d = _card(reg.go(bundle_args={"extra": {"removed_parameters": ["tf_scale"]}}))
+    assert d["removed_parameters"] == ["tf_scale"] and d["network"]["input_sha256"] == "0" * 64
+    assert _card(reg.go(S.spec(run={"id": "r2"})))["removed_parameters"] is None
+
+
 @pytest.mark.parametrize("ref, kind", [
     ({}, "real ChronosPTM (API)"), (EMULATED, "emulated, not served by ChronosPTM"),
     ({"via": "records file"}, "records file stated to be ChronosPTM output"), ({"source": None}, "unknown")])

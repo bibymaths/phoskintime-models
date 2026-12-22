@@ -214,6 +214,7 @@ def network_card(bundle: Path, man: dict) -> dict | str:
         return NO_NETWORK
     manifest = _under(bundle, f"{STUDY_DIR}/network/manifest.json")
     return {"licences": manifest.get("licences"), "files_sha256": files,
+            "input_sha256": (manifest.get("input") or {}).get("sha256"),
             "ptmweave_version": manifest.get("ptmweave_version")}
 
 
@@ -307,6 +308,7 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         "labels": provenance_labels(bundle, man),
         "network": network,
         "study_files_sha256": man["study"]["files_sha256"],
+        "removed_parameters": man.get("removed_parameters"),
         "drive_assumption": {"statement": MEASURED_DRIVE if measured else NOT_MEASURED, "drives": B.drives(spec)},
         "starting_fraction": {"statement": NOT_MEASURED,
                               "initial_state": man.get("initial_state")},

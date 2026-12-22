@@ -123,7 +123,8 @@ def test_settings_are_written_from_the_spec(tmp_path):
     ({"fit": {"exports": "sbml"}}, "exports must be"), ({"fit": {"exports": ""}}, "exports must be"),
     ({"fit": {"observation_model": "log"}}, "observation_model"), ({"fit": {"cores": 2}}, r"\[fit\] unknown key"),
     ({"config": {"networkmodel": {"seed": 1}}}, "not twice"), ({"config": {"networkmodel": {"kinopt": "x.xlsx"}}}, "P-11"),
-    ({"config": {"seed": 1}}, "config.toml tables")])
+    ({"config": {"seed": 1}}, "config.toml tables"), ({"config": {"networkmodel": {"ms": "x.csv"}}}, "study folder sets these"),
+    ({"config": {"networkmodel": {"timepoints": {"protein": [0]}}}}, "study folder sets these")])
 def test_bad_settings_are_refused(changes, message):
     with pytest.raises(ValueError, match=message):
         build.settings(S.spec(**changes), [])
@@ -192,3 +193,13 @@ def test_the_invented_example_builds_and_passes_study_check(tmp_path):
     config = tomllib.loads((study / "config.toml").read_text())
     assert config["networkmodel"]["prescribed"] == "protein:K00001,protein:P00001" and (fetched / "long.csv").is_file()
     assert all(str(tmp_path) not in (study / f).read_text() for f in ("README.md", "config.toml", "mechanism.toml"))
+
+
+@needs_study
+def test_the_built_example_has_no_unexpected_study_check_warning(tmp_path):
+    """The template of `study init`, filled by the kit, passes `study check`."""
+    study_dir, _ = S.example.build_demo(tmp_path)
+    report = pkt.study().check(study_dir)
+    # without a KinOpt workbook phoskintime warns about them (docs/GAPS.md P-15); any other warning fails
+    other = [w for w in report["validation"]["warnings"] if not w.startswith(("kinopt:", "tfopt:", "edge_without_alpha"))]
+    assert report["ok"] and not other, other
