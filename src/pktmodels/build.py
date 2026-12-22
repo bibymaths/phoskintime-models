@@ -337,7 +337,7 @@ def _place_tools(spec: dict, root: Path, out: Path) -> dict:
 
 
 def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=None, mapping=None, cache=None,
-                offline=False) -> Path:
+                offline=False, allow_network_mismatch=False) -> Path:
     """Write the study folder and check it. `fetched` and `drive` are folders of `pkt-models fetch`; `mapping`, `cache` and
     `offline` go to `ptmweave build`."""
     from .pkt import shipped_file, study

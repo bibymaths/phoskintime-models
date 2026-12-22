@@ -1,8 +1,8 @@
 """What phoskintime 0.7.2 added: per-series sd, KinOpt/TFOpt inputs, the reports on the run card, priors, the study smoke
 test and the old builder. Invented numbers throughout."""
-import json, shutil, subprocess, sys, zipfile
+import inspect, json, shutil, subprocess, sys, zipfile
 import pandas as pd, pytest
-from pktmodels import build, fetch, legacy, pkt, register
+from pktmodels import build, cli, fetch, legacy, pkt, register
 from pktmodels.util import ROOT
 from tests import studykit as S
 
@@ -139,3 +139,36 @@ def test_the_legacy_builder_writes_a_project_phoskintime_071_accepts(tmp_path):
 def test_the_legacy_builder_refuses_a_newer_phoskintime(tmp_path):
     with pytest.raises(RuntimeError, match="0.7.1"):
         legacy.build_project({}, tmp_path, tmp_path / "p")
+
+
+@needs_study
+def test_tool_workbooks_named_in_the_run_spec_reach_the_run_and_its_bundle(tmp_path):
+    root = S.example.make_registry(tmp_path / "registry")
+    S.example.build_demo(tmp_path / "other")
+    (root / "results").mkdir()
+    for name, row in {"Alpha Values": {"Gene": "P00001", "Psite": "Y_10", "Kinase": "K00001", "Alpha": 1.0},
+                      "Beta Values": {"Kinase": "K00001", "Psite": "", "Beta": 1.0}}.items():
+        mode = "a" if (root / "results" / "kinopt_results.xlsx").is_file() else "w"
+        with pd.ExcelWriter(root / "results" / "kinopt_results.xlsx", mode=mode, engine="openpyxl") as xw:
+            pd.DataFrame([row]).to_excel(xw, sheet_name=name, index=False)
+    spec = build.load_run(root / "runs" / "study_demo_v1.toml")
+    spec["tools"] = {"kinopt": "results/kinopt_results.xlsx"}
+    fetched = tmp_path / "other" / "registry" / "private" / "fetched"
+    with pytest.raises(ValueError, match="allow-network-mismatch"):
+        build.build_study(spec, fetched, root / "work" / "no", root=root)
+    out = build.build_study(spec, fetched, root / "work" / "t", root=root, allow_network_mismatch=True)
+    bundle = next(pkt.study().run(out, root / "work" / "runs" / "study_demo_v1").glob("*.zip"))
+    assert "provenance/study/folder/tools/kinopt_results.xlsx" in register.edges_in_bundle(bundle)
+
+
+@pytest.mark.parametrize("flags, seen", [([], False), (["--allow-network-mismatch"], True)])
+def test_the_build_command_passes_its_arguments_to_build_study(tmp_path, monkeypatch, flags, seen):
+    calls = []
+    real = build.build_study
+    def record(*args, **kwargs):
+        inspect.signature(real).bind(*args, **kwargs)          # a name build_study does not take is an error
+        calls.append(kwargs["allow_network_mismatch"])
+        return tmp_path
+    monkeypatch.setattr(build, "build_study", record)
+    spec = ROOT / "examples" / "study_demo" / "spec.toml"
+    assert cli.main(["build", str(spec), "fetched", "--out", str(tmp_path), *flags]) == 0 and calls == [seen]
