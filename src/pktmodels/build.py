@@ -4,7 +4,7 @@ The folder holds config.toml, mechanism.toml, data.xlsx and, unless the spec say
 through `phoskintime.study.run(folder)`. Every setting is written as TOML from the run spec; no text is edited. Prescribed
 (unmeasured) inputs are declared in the spec, written to the `protein` sheet and named in `[networkmodel] prescribed`."""
 from __future__ import annotations
-import json, shutil, tomllib
+import json, shlex, shutil, tomllib
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -394,5 +394,4 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
 
 def run_command(folder, run_id: str) -> str:
     """The fit, which the owner runs. The run folder is named after the run id: the bundle records it."""
-    return ("GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1000000 python -c "
-            f"\"from phoskintime import study; study.run('{folder}', '{Path(folder).parent / 'runs' / run_id}')\"")
+    return shlex.join(["phoskintime", "study", "run", str(folder), "--output-dir", str(Path(folder).parent / "runs" / run_id)])

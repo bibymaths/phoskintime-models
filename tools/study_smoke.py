@@ -1,6 +1,4 @@
-"""CI: `phoskintime study init -> map -> check` on an empty study filled with invented data; any warning fails.
-
-Skips, saying so, when the installed phoskintime has no study folders (0.7.1)."""
+"""CI: `phoskintime study init -> map -> check` on an empty study filled with invented data; any warning fails."""
 import importlib.util, sys, tempfile
 from pathlib import Path
 
@@ -9,9 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> int:
     from pktmodels import pkt
-    if not pkt.has_study():
-        print("study smoke test: SKIPPED, the installed phoskintime has no study folders")
-        return 0
     spec = importlib.util.spec_from_file_location("study_demo", ROOT / "examples" / "study_demo" / "example.py")
     example = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(example)
