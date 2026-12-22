@@ -106,12 +106,13 @@ def test_the_commands_on_the_page_exist(words):
     if command not in HELP:
         done = subprocess.run([str(Path(sys.executable).parent / words[0]), *command[1:], "--help"], env={**ENV, "COLUMNS": "200"}, capture_output=True, text=True, timeout=120)
         assert done.returncode == 0, done.stderr[-800:]
-        HELP[command] = done.stdout
+        HELP[command] = re.sub(r"\x1b\[[0-9;]*m", "", done.stdout)          # on GitHub the help is coloured, inside option names too
     assert [w for w in words if w.startswith("-") and w not in HELP[command]] == []
 
 
 def test_aic_of_a_run_with_one_condition_equals_phoskintimes(tmp_path):
-    """`analysis.compare` exists only because `api.compare_runs` refuses several conditions (GAPS P-22). Here both must agree."""
+    """`analysis.compare` exists only because `api.compare_runs` refuses several conditions (GAPS P-22). Here both must agree.
+    With the guide's four starts: whether one single start converges within its budget depends on the processor."""
     code = f"""
 import sys; sys.path.insert(0, {str(GUIDE)!r})
 from pathlib import Path
@@ -119,7 +120,7 @@ import analysis, make_study as m
 from phoskintime import study
 from phoskintime.networkmodel.run import api
 sheets = {{k: v[v.condition == "ligand"].drop(columns="condition") if k in ("phospho", "protein", "mrna") else v for k, v in m.data_sheets("").items() if k != "conditions"}}
-run = Path(study.run(m.make_study(Path("one"), sheets=sheets, n_starts=1), Path("run").resolve()))
+run = Path(study.run(m.make_study(Path("one"), sheets=sheets), Path("run").resolve()))
 ours, theirs = analysis.compare({{"one": run}}).iloc[0], api.compare_runs([run]).iloc[0]
 assert (ours.observations, ours.parameters) == (theirs.n, theirs.k), (ours, theirs)
 assert abs(ours.AIC - theirs.AIC) < 1e-6
