@@ -229,16 +229,18 @@ def read_sheets(path) -> dict[str, pd.DataFrame]:
 
 
 def errors_table(records: list[dict], time_unit="hours") -> pd.DataFrame | None:
-    """Error and count per value as ChronosPTM serves them (original units, not fold change); None if none is given.
+    """Error and count per value as ChronosPTM serves them (original units, not fold change), the baseline value's too
+    when /records has it; None if none is given.
 
     Kept beside the fit inputs; the study folder has no column for them."""
     factor = STUDY_TIME[time_unit][1] * MINUTES_PER_UNIT[STUDY_TIME[time_unit][0]]
     rows = [{"uniprot": r.get("uniprot_id"), "gene": r["gene_name"], "residue": r["residue"],
              **({"condition": r["condition_id"]} if r.get("condition_id") is not None else {}),
+             **({"replicate": str(r["replicate"])} if r.get("replicate") is not None else {}),
              "time_min": round(float(r["time_value"]) * factor, 6),
              "error": r.get("error"), "error_type": r.get("error_type"), "n": r.get("n")}
             for r in records if r.get("error") is not None or r.get("n") is not None]
-    return pd.DataFrame(rows).sort_values([c for c in ("uniprot", "residue", "condition", "time_min") if c in rows[0]],
+    return pd.DataFrame(rows).sort_values([c for c in ("uniprot", "residue", "condition", "replicate", "time_min") if c in rows[0]],
                                           ignore_index=True) if rows else None
 
 
