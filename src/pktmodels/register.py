@@ -189,6 +189,19 @@ def fit_status(metadata: dict) -> dict:
             "budget_exhausted_starts": exhausted}
 
 
+def _fitted_mrna_start(bundle: Path) -> bool:
+    """Whether R(0) was fitted (a mechanism with the parameter group Rstart) instead of taken from the start policy."""
+    raw = _read(bundle, "tables/parameter_provenance.parquet")
+    return bool(raw) and any(str(x).startswith("Rstart") for x in pd.read_parquet(io.BytesIO(raw)).parameter)
+
+
+def _tfs_without_data(md: dict) -> dict | None:
+    """{TF: what was done} from the run's record. A latent time course is a fit of the model, not data."""
+    said = {"drop": "edges dropped", "state": "own state, not observed", "latent": "unobserved (latent)"}
+    found = (md.get("regulators") or {}).get("data_drive_fallback") or {}
+    return {tf: said.get(how, how) for tf, how in sorted(found.items())} or None
+
+
 def provenance_labels(bundle: Path, man: dict) -> dict:
     """What in the model was not fitted or not observed, as the bundle records it."""
     md = _under(bundle, "provenance/metadata.json")
@@ -204,7 +217,7 @@ def provenance_labels(bundle: Path, man: dict) -> dict:
             "unobserved_tfs": md.get("unobserved"),
             "edges_left_out_of_the_network": net.get("edges_left_out"),
             "sites_without_kinase_edge": (net.get("unmatched") or {}).get("data_sites_without_kinase_edge"),
-            "kinases_without_data": _dropped_kinases(md),
+            "kinases_without_data": _dropped_kinases(md), "tfs_without_data": _tfs_without_data(md),
             "zero_influence": {k: zero.get(k) for k in ("fixed_parameters", "sites_without_kinase_inflow") if zero.get(k)}}
 
 
@@ -227,6 +240,11 @@ def edges_in_bundle(bundle: Path) -> list[str]:
             files = {n.split("/", 1)[-1]: z.read(n) for n in z.namelist()}
     found = []
     for name, body in files.items():
+        # KinOpt and TFOpt results list the edges they weighed
+        if name.startswith(f"{STUDY_DIR}/{B.TOOLS_DIR}/") or (name.startswith("provenance/inputs/")
+                                                              and ("kinopt" in name or "tfopt" in name)):
+            found.append(name)
+            continue
         tables = name.startswith(f"{STUDY_DIR}/network/") and Path(name).stem in ("edges", "nodes")
         inputs = (name.startswith(("provenance/inputs/", "provenance/study/inputs/"))
                   and any(k in name for k in ("kinase_net", "tf_net", "tf_signs")) and len(body.splitlines()) > 1)
@@ -276,7 +294,7 @@ def check_network_licence(network, lic: dict, key: str, edges: list[str]) -> Non
 
 
 def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_path, run_record=None, allow_synthetic=False,
-             allow_unconverged=False, unfitted=False, visibility="private", root=ROOT, drive=None) -> Path:
+             allow_unconverged=False, unfitted=False, allow_network_mismatch=False, visibility="private", root=ROOT, drive=None) -> Path:
     """fetched / drive: folders of `pkt-models fetch`; study_dir: the folder `pkt-models build` wrote and the run used."""
     from pktmodels.pkt import api as _api
     api = _api()
@@ -319,6 +337,9 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         raise MismatchError("bundle, spec, study folder and fetched folder do not belong together; nothing registered:\n- "
                             + "\n- ".join(wrong))
     network = network_card(bundle, man)
+    if (mismatches := B.tool_network_mismatches(study_dir, spec)) and not allow_network_mismatch:
+        raise MismatchError(f"KinOpt/TFOpt input and study network differ: {B.mismatch_text(mismatches)}. Give "
+                            "--allow-network-mismatch to register it; the run card then says so")
     if public:
         check_network_licence(network, L.load(run["study_key"], root), run["study_key"], edges_in_bundle(bundle))
         if found := local_paths(bundle):
@@ -352,7 +373,7 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         "removed_parameters": man.get("removed_parameters"),
         "drive_assumption": {"statement": MEASURED_DRIVE if measured else NOT_MEASURED, "drives": B.drives(spec)},
         "starting_fraction": {"statement": NOT_MEASURED,
-                              "initial_state": man.get("initial_state")},
+                              "initial_state": man.get("initial_state"), "fitted_mrna_start": _fitted_mrna_start(bundle)},
         "data_ref": data_ref,
         "prescribed_inputs": spec.get("prescribed", {}),
         "mechanism": {"file": Path(mechanism_path).name, "sha256": sha256_file(mechanism_path)},
@@ -364,6 +385,8 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
     }
     if status["unconverged"]:       # sorts before the lower-case keys: the card's first line
         card["WARNING"] = "budget exhausted, not converged: registered with --allow-unconverged; these values are not a fit"
+    if mismatches:
+        card["tool_network_mismatch"] = mismatches
     if drive_data:
         card["drive_data"] = {"study_key": measured_keys[0], "licence": _licence_card(drive_lic),
                               "data_source": _data_source(drive_data[1]), "data_ref": drive_data[1]}

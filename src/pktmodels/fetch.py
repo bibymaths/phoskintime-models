@@ -93,7 +93,8 @@ def to_study(records: list[dict], baseline_time: float, *, mapper, time_unit="ho
         rows.append({"ptm_id": ptm_id, "protein": protein, "gene": str(r["gene_name"]), "residue": residue,
                      "position": int(position), "ptm": ptm, "condition": str(r["condition_id"]) if conditions else "",
                      "replicate": str(r["replicate"]) if replicates else "",
-                     "time": round(float(r["time_value"]) * factor, 6), "value": float(r["log2fc"])})
+                     "time": round(float(r["time_value"]) * factor, 6), "value": float(r["log2fc"]),
+                     "sigma": np.nan if r.get("sigma") is None else float(r["sigma"])})
     n_unmapped = sum(v[1] for v in unmapped.values())
     if not rows:
         raise ValueError(f"no observation left: {n_unmapped} of sites that do not map, {n_imputed} imputed")
@@ -107,7 +108,11 @@ def to_study(records: list[dict], baseline_time: float, *, mapper, time_unit="ho
     if (obs.time == t0).any():
         raise ValueError("the records already have a value at the baseline time, which ChronosPTM drops; refusing to add one")
     base = obs.drop_duplicates(series).assign(time=t0, value=0.0)
+    sd = series_sd(obs, series)
     obs = pd.concat([base, obs], ignore_index=True).sort_values([*series, "time"], ignore_index=True)
+    if sd is not None:
+        obs = obs.merge(sd.rename("sd").reset_index(), on=series, how="left")
+    obs = obs.drop(columns="sigma")
     times = sorted(obs.time.unique())
     have = obs.groupby(series).time.nunique()
     with_error = [r for r in records if r.get("error") is not None]
@@ -125,15 +130,28 @@ def to_study(records: list[dict], baseline_time: float, *, mapper, time_unit="ho
                 "replicates": sorted(obs.replicate.unique()) if replicates else [],
                 "errors": {"n_values": len(with_error), "error_type": sorted({r.get("error_type") for r in with_error}),
                            "n_given": sum(r.get("n") is not None for r in records),
-                           "used_in_fit": False}}       # kept in errors.csv; the study folder has no column for them
+                           "used_in_fit": False,        # original scale: kept in errors.csv
+                           "sd": None if sd is None else SD_NOTE}}
     if emulated:
         data_ref["note"] = EMULATION_NOTE
     return obs, data_ref
 
 
+SD_NOTE = ("one per series: root mean square of ChronosPTM's sigma (SD of the log2 value) over its time points; used only "
+           "with noise = \"data\"")
+
+
+def series_sd(obs: pd.DataFrame, series: list[str]) -> pd.Series | None:
+    """The study sheet holds one sd per row, not one per time. None unless every observation has a positive sigma: no error
+    is filled in for a series that lacks one."""
+    if not (obs.sigma > 0).all():
+        return None
+    return obs.groupby(series).sigma.apply(lambda s: float(np.sqrt(np.mean(s**2))))
+
+
 def sheet(obs: pd.DataFrame) -> pd.DataFrame:
     """The `phospho` sheet of data.xlsx: id columns, then one column per time named by its value. A missing value is blank."""
-    keys = [*ID_COLUMNS, *(c for c in ("condition", "replicate") if obs[c].ne("").any())]
+    keys = [*ID_COLUMNS, *(c for c in ("condition", "replicate") if obs[c].ne("").any()), *(c for c in ("sd",) if c in obs)]
     wide = obs.pivot(index=keys, columns="time", values="value").sort_index(axis=1)
     wide.columns = [time_label(t) for t in wide.columns]
     return wide.reset_index()

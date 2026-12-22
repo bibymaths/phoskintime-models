@@ -4,6 +4,7 @@ The folder holds config.toml, mechanism.toml, data.xlsx and, unless the spec say
 through `phoskintime.study.run(folder)`. Every setting is written as TOML from the run spec; no text is edited. Prescribed
 (unmeasured) inputs are declared in the spec, written to the `protein` sheet and named in `[networkmodel] prescribed`."""
 from __future__ import annotations
+import hashlib, zipfile
 import json
 import tomllib, shutil, tomllib
 from pathlib import Path
@@ -47,7 +48,7 @@ STUDY_OWNED = {"ms", "rna", "kinase_net", "tf_net", "mechanism", "time_unit", "o
 
 def check_spec(spec: dict) -> None:
     """An unknown table or key is an error, never ignored."""
-    if unknown := sorted(set(spec) - {"run", "model", "network", "prescribed", "fit", "config"}):
+    if unknown := sorted(set(spec) - {"run", "model", "network", "prescribed", "fit", "config", "tools"}):
         raise ValueError(f"run spec: unknown table(s) {unknown}")
     drive = spec.get("prescribed", {}).get("drive", [])
     for name, tables in (("run", [spec.get("run", {})]), ("model", [spec.get("model", {})]),
@@ -111,7 +112,7 @@ def load_drive(spec: dict, folder) -> tuple[dict, dict] | None:
 
 
 def _times(sheet: pd.DataFrame) -> list[str]:
-    return [c for c in sheet.columns if str(c) not in (*F.ID_COLUMNS, "condition", "replicate")]
+    return [c for c in sheet.columns if str(c) not in (*F.ID_COLUMNS, "condition", "replicate", "sd")]
 
 
 def _minutes(label, unit: str) -> float:
@@ -220,9 +221,8 @@ def settings(spec: dict, prescribed: list[str]) -> dict[str, dict]:
         out.setdefault(table, {}).update(values)
     if owned := sorted(STUDY_OWNED & set(spec.get("config", {}).get("networkmodel", {}))):
         raise ValueError(f"[config.networkmodel] {owned}: the study folder sets these; phoskintime refuses them in config.toml")
-    if workbook := sorted({"kinopt", "tfopt"} & set(out["networkmodel"])):
-        raise ValueError(f"[config.networkmodel] {workbook}: phoskintime.study sets these empty, so a study folder cannot "
-                         "take a KinOpt or TFOpt workbook (docs/GAPS.md P-11)")
+    if workbook := sorted(set(TOOLS) & set(out["networkmodel"])):
+        raise ValueError(f"[config.networkmodel] {workbook}: name KinOpt and TFOpt results under [tools]")
     return out
 
 
@@ -270,12 +270,70 @@ def network_reference(net: dict, network_dir: Path) -> dict:
     return {"network_storage": "reference", "network_build": command}
 
 
+TOOLS = ("kinopt", "tfopt", "kinopt_run_dir")     # run spec [tools]: paths of KinOpt/TFOpt results, from the repo root
+TOOLS_DIR = "tools"
+
+
+def tool_inputs(spec: dict) -> dict[str, str]:
+    tools = spec.get("tools", {})
+    if unknown := sorted(set(tools) - set(TOOLS)):
+        raise ValueError(f"[tools] unknown key(s) {unknown}; allowed: {', '.join(TOOLS)}")
+    return tools
+
+
+def network_sha256_of(edges: Path) -> str:
+    return hashlib.sha256(Path(edges).read_bytes()).hexdigest()
+
+
+def network_sha256(folder: Path) -> str | None:
+    """sha256 of the study network's edge table."""
+    found = sorted(Path(folder, "network").glob("edges.*"))
+    return network_sha256_of(found[0]) if found else None
+
+
+def tool_network_mismatches(folder: Path, spec: dict) -> list[dict]:
+    """KinOpt/TFOpt results that cannot be shown to come from the study's network. A run bundle shows it with
+    manifest["network"]["edges_sha256"]; KinOpt and TFOpt do not write it yet (docs/GAPS.md W-4), and a workbook cannot."""
+    ours, out = network_sha256(folder), []
+    for name, path in tool_inputs(spec).items():
+        if name == "kinopt_run_dir":
+            continue
+        theirs = None
+        copy = Path(folder) / TOOLS_DIR / Path(path).name
+        if zipfile.is_zipfile(copy) and copy.name.endswith(f".{name}.zip"):
+            with zipfile.ZipFile(copy) as z:
+                manifest = next((n for n in z.namelist() if n.count("/") == 1 and n.endswith("/manifest.json")), None)
+                theirs = (json.loads(z.read(manifest)).get("network") or {}).get("edges_sha256") if manifest else None
+        if theirs is None or theirs != ours:
+            out.append({"tool": name, "file": Path(path).name, "network_of_the_tool_run": theirs or "not recorded",
+                        "network_of_the_study": ours or "no network"})
+    return out
+
+
+def mismatch_text(found: list[dict]) -> str:
+    return "; ".join(f"{m['tool']} ({m['file']}): network {m['network_of_the_tool_run']}, the study's {m['network_of_the_study']}"
+                     for m in found)
+
+
 def _one_drive_source(spec: dict, mechanism: Path) -> None:
     """A mechanism's own `[[inputs]] kinase_drive` replaces the drive rows of the data, so the run card would state a drive the
     model did not use. One of the two declares it."""
     inputs = tomllib.loads(Path(mechanism).read_text()).get("inputs", [])
     if spec.get("prescribed", {}).get("drive") and any(i.get("id") == "kinase_drive" and i.get("kind") != "data" for i in inputs):
         raise ValueError(f"{mechanism.name} declares [[inputs]] kinase_drive and the run spec has [prescribed.drive]; keep one")
+
+
+def _place_tools(spec: dict, root: Path, out: Path) -> dict:
+    """Copy [tools] into the folder; returns the [study] keys that name them."""
+    keys = {}
+    for name, path in tool_inputs(spec).items():
+        source = root / path
+        if not source.exists():
+            raise ValueError(f"[tools] {name}: {path} does not exist")
+        keys[name] = f"{TOOLS_DIR}/{source.name}"
+        (out / TOOLS_DIR).mkdir(exist_ok=True)
+        (shutil.copytree if source.is_dir() else shutil.copyfile)(source, out / keys[name])
+    return keys
 
 
 def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=None, mapping=None, cache=None,
@@ -309,9 +367,13 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
         _entities(sheets["phospho"]).to_csv(entities, index=False)
         weave.build_network(entities, out / "network", sources=net["sources"], min_evidence=net["min_evidence"],
                             expand=net.get("expand"), mapping=mapping, cache=cache, offline=offline)
-    if net["kind"] != "none" and (stored := network_reference(net, out / "network")):
-        doc["study"].update(stored)
+    stored = network_reference(net, out / "network") if net["kind"] != "none" else {}
+    if extra := {**stored, **_place_tools(spec, root, out)}:
+        doc["study"].update(extra)
         (out / "config.toml").write_text(tomlkit.dumps(doc))
+    if (found := tool_network_mismatches(out, spec)) and not allow_network_mismatch:
+        raise ValueError(f"the KinOpt/TFOpt input is not shown to come from the study's network: {mismatch_text(found)}. "
+                         "Fit the tool on this network, or give --allow-network-mismatch (the run card then says so)")
     # the template's README names the folder's absolute path, and the bundle carries every file of the folder
     (out / "README.md").write_text(f"# Study {spec['run']['id']}\n\nWritten by `pkt-models build`; run it with "
                                    "`phoskintime.study.run`.\n")

@@ -27,7 +27,7 @@ What the tools do with it:
     `no_redistribution`. A `no_redistribution` network is published only when it is stored by reference (the bundle holds its
     manifest, hashes and build command) and no edge table or edge list is left in the bundle; no licence-record key changes
     that. A `non_commercial` one needs `accepts_non_commercial_network = true` in the study's licence record: the owner's
-    decision. The fitted model's own wiring is in every bundle and is not counted as the network's edges.
+    decision. KinOpt and TFOpt results in the bundle count as edges. The fitted model's own wiring is in every bundle and is not counted as the network's edges.
 - `private/` and `*.pdf`, `*.xlsx` are gitignored. Papers, supplements and the working digitized files stay local.
 
 ## Public runs: work in a neutral folder

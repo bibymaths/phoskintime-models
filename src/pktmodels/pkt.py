@@ -11,6 +11,12 @@ def api():
     return _api
 
 
+def config_text(template: str, settings: dict) -> str:
+    """phoskintime 0.7.1's config template with ``key = value`` lines replaced; only `legacy` uses it."""
+    from phoskintime.networkmodel.run.example import config_text as _config_text
+    return _config_text(template, settings)
+
+
 def shipped_file(name: str):
     """Path of a file the library ships, such as a priors file (`config_loader.shipped_file`)."""
     from phoskintime.config_loader import shipped_file as _shipped_file

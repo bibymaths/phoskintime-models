@@ -21,6 +21,11 @@ for canonical ids and networks.
 - A `no_redistribution` network is stored by reference; public registration needs a bundle without its edges.
 - Kinases phoskintime leaves out for lack of data are printed by `build` and listed on the run card.
 - `examples/study_demo/` (invented).
+- KinOpt and TFOpt results as study inputs (`[tools]`), refused without `--allow-network-mismatch` when they do not record the study's network.
+- The run card lists TFs without data and whether R(0) was fitted.
+- `fetch` writes one `sd` per series when ChronosPTM serves `sigma` for every value.
+- `build --legacy`: the 0.7.1 builder, for one release.
+- `tools/study_smoke.py` in CI: `study init`, `map`, `check`, failing on any warning.
 
 ### Fixed
 - A second value for one site and time was silently dropped by the old conversion; it is now refused.

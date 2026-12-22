@@ -122,7 +122,7 @@ def test_settings_are_written_from_the_spec(tmp_path):
 @pytest.mark.parametrize("changes, message", [
     ({"fit": {"exports": "sbml"}}, "exports must be"), ({"fit": {"exports": ""}}, "exports must be"),
     ({"fit": {"observation_model": "log"}}, "observation_model"), ({"fit": {"cores": 2}}, r"\[fit\] unknown key"),
-    ({"config": {"networkmodel": {"seed": 1}}}, "not twice"), ({"config": {"networkmodel": {"kinopt": "x.xlsx"}}}, "P-11"),
+    ({"config": {"networkmodel": {"seed": 1}}}, "not twice"), ({"config": {"networkmodel": {"kinopt": "x.xlsx"}}}, "under"),
     ({"config": {"seed": 1}}, "config.toml tables"), ({"config": {"networkmodel": {"ms": "x.csv"}}}, "study folder sets these"),
     ({"config": {"networkmodel": {"timepoints": {"protein": [0]}}}}, "study folder sets these")])
 def test_bad_settings_are_refused(changes, message):

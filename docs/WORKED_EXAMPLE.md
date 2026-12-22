@@ -25,6 +25,19 @@ The network has a second kinase with no data and no drive: `build` prints that p
 
 Build and `study check`; the fit (converged); private registration; `pkt-models verify` on the example registry.
 
+## Old builder against study folder (invented data, 2026-12-22)
+
+Same series, drive and seed; format-1 distributive file on 0.7.1 (`build --legacy`), format-2 on `develop` `08cc6ef`.
+
+| | 0.7.1, `--legacy` | 0.7.2 study |
+|---|---|---|
+| starting state | `data` | `per_layer` |
+| converged starts | 2 accepted | 4 accepted |
+| objective (not comparable between versions) | 0.0062 | 0.0124 |
+| phospho RMSE, 5 points | 0.052 | 0.079 |
+
+The fitted rates differ by up to about tenfold on these five points. The two versions differ in starting state and priors, so this is not a test that one is right.
+
 ## Not run
 
 The fit on the released phoskintime (there is none yet), a fit on a network from real databases (its build and `study check` were run, GAPS W-2), anything public, and any real study.

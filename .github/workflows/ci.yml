@@ -22,6 +22,8 @@ jobs:
       # The ChronosPTM tests (sqlalchemy, CHRONOSPTM_DIR) and the private-data tests are skipped here on purpose
       - run: uv run --locked --extra dev pytest -q -rs
       - run: uv run --locked --extra dev pkt-models verify
+      # study init -> map -> check, failing on any warning; says SKIPPED while the pinned phoskintime has no study folders
+      - run: uv run --locked --extra dev python tools/study_smoke.py
   public-safety:
     name: public-safety
     runs-on: ubuntu-latest

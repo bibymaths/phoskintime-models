@@ -133,7 +133,7 @@ def test_errors_and_counts_go_into_the_pack_and_come_back_per_value(served, tmp_
     assert errors.time_min.tolist() == [15.0, 60.0, 120.0, 180.0] and errors.error.tolist() == [50.0, 40.0, 30.0, 20.0]
     ref = json.loads((tmp_path / "f" / "data_ref.json").read_text())
     assert ref["errors"] == {"n_values": 4, "error_type": ["SD"], "n_given": 4,
-                             "used_in_fit": False}
+                             "used_in_fit": False, "sd": None}
 
 
 def test_without_errors_no_errors_file_is_written(served, tmp_path):

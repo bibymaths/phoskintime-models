@@ -21,9 +21,12 @@ def main(argv=None):
     b = sub.add_parser("build", help="run spec + fetched data -> study folder (phoskintime.study)"); b.add_argument("spec"); b.add_argument("fetched"); b.add_argument("--out", required=True)
     b.add_argument("--drive", help="fetched folder of the study that holds a measured drive")
     b.add_argument("--mapping"); b.add_argument("--cache"); b.add_argument("--offline", action="store_true")
+    b.add_argument("--allow-network-mismatch", action="store_true", help="take KinOpt/TFOpt results not shown to come from the study's network")
+    b.add_argument("--legacy", action="store_true", help="the 0.7.1 project builder (one release only; needs phoskintime 0.7.1)")
     g = sub.add_parser("register", help="fitted bundle -> private/models/<study>/<run>/ (or models/ with --public) with RUN_CARD.json")
     g.add_argument("spec"); g.add_argument("bundle"); g.add_argument("fetched"); g.add_argument("study_dir", help="the study folder the run used")
     g.add_argument("--drive", help="fetched folder of a measured drive, as given to build"); g.add_argument("--allow-synthetic", action="store_true")
+    g.add_argument("--allow-network-mismatch", action="store_true", help="as for build; written into the run card")
     g.add_argument("--allow-unconverged", action="store_true", help="register a run that used up its budget; the card says so first")
     g.add_argument("--unfitted", action="store_true", help="a run without fitted parameters: kept apart, never listed as a model")
     g.add_argument("--public", action="store_true", help="mark the run public: needs an open licence with attribution, records from the API, a redistributable network and a bundle without local paths")
@@ -58,13 +61,18 @@ def main(argv=None):
         return 0
     if a.cmd == "build":
         spec = B.load_run(a.spec)
-        folder = B.build_study(spec, a.fetched, a.out, spec_path=a.spec, drive=a.drive, mapping=a.mapping, cache=a.cache, offline=a.offline)
+        if a.legacy:
+            from . import legacy
+            print(f"{legacy.build_project(spec, a.fetched, a.out)}\nlegacy 0.7.1 project; `register` does not take it")
+            return 0
+        folder = B.build_study(spec, a.fetched, a.out, spec_path=a.spec, drive=a.drive, mapping=a.mapping, cache=a.cache,
+                               offline=a.offline, allow_network_mismatch=a.allow_network_mismatch)
         print(f"{folder}\nstudy check passed. The fit is yours to run:\n{B.run_command(folder, spec['run']['id'])}")
         return 0
     if a.cmd == "register":
         spec = B.load_run(a.spec)
         print(R.register(a.bundle, spec, a.fetched, a.study_dir, spec_path=a.spec, mechanism_path=ROOT / spec["model"]["mechanism"], allow_synthetic=a.allow_synthetic,
-                         allow_unconverged=a.allow_unconverged, unfitted=a.unfitted, visibility="public" if a.public else "private", drive=a.drive))
+                         allow_unconverged=a.allow_unconverged, unfitted=a.unfitted, allow_network_mismatch=a.allow_network_mismatch, visibility="public" if a.public else "private", drive=a.drive))
         return 0
     if a.cmd == "export-public":
         print(X.export(a.long_csv, a.out, a.study_key)); return 0
