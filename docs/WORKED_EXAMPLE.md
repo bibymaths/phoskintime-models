@@ -19,7 +19,9 @@ It writes under `work/example/` (gitignored), which is its own registry, so noth
 | `mechanism.toml` | the mechanism, format `phoskintime-mechanism/2` |
 | `example.py` | the steps, through the same functions the CLI uses |
 
-## What was run (2026-12-22, invented data, unreleased phoskintime 0.7.2)
+The network has a second kinase with no data and no drive: `build` prints that phoskintime leaves it out, and the run card lists it.
+
+## What was run (2026-12-22, invented data, unreleased phoskintime 0.7.2, `develop` `e77ba1c`)
 
 Build and `study check`; the fit (converged); private registration; `pkt-models verify` on the example registry.
 

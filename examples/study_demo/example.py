@@ -18,19 +18,23 @@ KEY, ACC, GENE, KINASE = "Synthetic2026_demo", "P00001", "GENEA", "K00001"
 
 
 def write_network(folder: Path, acc=ACC, kinase=KINASE) -> None:
-    """A hand-written ptmweave-network/1: one invented kinase -> site edge. Real studies use `ptmweave build`."""
+    """A hand-written ptmweave-network/1: two invented kinase -> site edges. The second kinase has no data and no drive,
+    so phoskintime leaves it out and says so. Real studies use `ptmweave build`."""
     folder.mkdir(parents=True, exist_ok=True)
-    site = f"{acc}-Y-10-phospho"
+    site, silent = f"{acc}-Y-10-phospho", "K00002"
     pd.DataFrame([{"id": i, "kind": k, "uniprot": u, "gene": None, "residue": r, "position": p, "ptm": m, "in_input": True}
                   for i, k, u, r, p, m in ((acc, "protein", acc, None, None, None), (kinase, "protein", kinase, None, None, None),
+                                           (silent, "protein", silent, None, None, None),
                                            (site, "site", acc, "Y", 10, "phospho"))]).to_csv(folder / "nodes.csv", index=False)
-    pd.DataFrame([{"source_id": kinase, "target_id": site, "edge_type": "enzyme->site", "sign": 1, "score": None,
+    pd.DataFrame([{"source_id": k, "target_id": site, "edge_type": "enzyme->site", "sign": 1, "score": None,
                    "evidence_class": "curated", "source_db": "invented", "db_version": None, "reference": None,
-                   "licence": "CC0"}]).to_csv(folder / "edges.csv", index=False)
+                   "licence": "CC0"} for k in (kinase, silent)]).to_csv(folder / "edges.csv", index=False)
     (folder / "manifest.json").write_text(json.dumps({
         "format": "ptmweave-network/1", "ptmweave_version": "none: written by the example",
-        "created": "2026-01-01T00:00:00+00:00", "input": {"file": "invented", "sha256": "0" * 64, "rows": 1}, "sources": {},
-        "filters": {}, "unmapped": [], "counts": {"nodes": 3, "edges": 1},
+        "created": "2026-01-01T00:00:00+00:00", "input": {"file": "invented", "sha256": "0" * 64, "rows": 1}, "sources": {"invented": {
+            "title": "invented", "status": "on", "version": "0", "licence": "CC0", "licence_url": "", "non_commercial": False,
+            "redistribution": "yes", "files": [], "score_kind": "none", "score_range": None}},
+        "filters": {}, "unmapped": [], "counts": {"nodes": 4, "edges": 2},
         "licences": {"licences": ["CC0"], "non_commercial": False, "no_redistribution": False}}, indent=2) + "\n")
 
 

@@ -73,17 +73,27 @@ def write_study(folder, s, fetched, drive=None, network=True):
 
 
 def write_bundle(path, study_dir, run_id, *, folder="/somewhere", schema="1.6", fitted=True, starts=None, accepted=1,
-                 exhausted=0, warnings=(), extra=None):
+                 exhausted=0, warnings=(), extra=None, reference=False, members=None,
+                 metadata=None):
     study_dir = Path(study_dir)
     files = register._folder_files(study_dir)
     manifest = {"bundle_schema": schema, "fitted": fitted, "warnings": [{"code": c} for c in warnings],
                 "study": {"files_sha256": files, "network": "network" if (study_dir / "network").is_dir() else None}, **(extra or {})}
     meta = {"output_directory": f"{folder}/runs/{run_id}", "multistart": {
         "starts": starts or [{"selected_best": True, "convergence_status": "converged"}], "accepted_starts": accepted,
-        "budget_exhausted": exhausted}}
+        "budget_exhausted": exhausted}, **(metadata or {})}
+    if reference:
+        manifest["study"]["network_storage"] = "reference"
+    if members and "provenance/metadata.json" in members:
+        meta.update(json.loads(members.pop("provenance/metadata.json")))
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(f"{run_id}.pkt/manifest.json", json.dumps(manifest))
         z.writestr(f"{run_id}.pkt/provenance/metadata.json", json.dumps(meta))
+        for name, body in (members or {}).items():
+            z.writestr(f"{run_id}.pkt/{name}", body)
+        if reference:
+            hashes = {f.name: register.sha256_file(f) for f in (study_dir / "network").iterdir()}
+            z.writestr(f"{run_id}.pkt/provenance/study/folder/network/network_reference.json", json.dumps({"files_sha256": hashes}))
         if (study_dir / "network").is_dir():
             z.writestr(f"{run_id}.pkt/provenance/study/folder/network/manifest.json", (study_dir / "network" / "manifest.json").read_text())
     return Path(path)

@@ -13,7 +13,7 @@ reads is `docs/fetch_contract.md` in the chronosptm repository.
 | duplicates | | one value per site, condition, replicate, time | a second value is refused; none is picked |
 | errors | `error`, `error_type`, `n` per value, original scale (1.1) | no column in the study folder | kept in `errors.csv`, counted in `data_ref`, not used by the fit |
 | conditions | `conditions` of the study, `condition_id` per record (1.1) | `condition` column and `conditions` sheet | every drive must cover every condition |
-| network | none | `ptmweave-network/1` with licences and sha256 in its manifest | the only network format; public registration follows its `non_commercial` and `no_redistribution` flags (LICENSING) |
+| network | none | `ptmweave-network/1` with licences and sha256 in its manifest | the only network format; `no_redistribution` is stored by reference; public registration follows LICENSING |
 | licence mode | `CHRONOSPTM_MODE`; `redistribute` per study (1.1) | none | `fetch` records `api_mode`; the pack's `redistribute` must equal the stored one |
 | non-PTM readouts | `ptm_targets` required | layers `mrna`, `protein`, `phospho` | total-protein series are not stored in ChronosPTM until it has a non-PTM readout type |
 | prescribed inputs | not data | rows of the `protein` sheet and `prescribed = "protein:..."` | declared in the run spec, copied to the run card; never uploaded as data |

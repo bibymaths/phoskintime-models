@@ -204,7 +204,40 @@ def provenance_labels(bundle: Path, man: dict) -> dict:
             "unobserved_tfs": md.get("unobserved"),
             "edges_left_out_of_the_network": net.get("edges_left_out"),
             "sites_without_kinase_edge": (net.get("unmatched") or {}).get("data_sites_without_kinase_edge"),
+            "kinases_without_data": _dropped_kinases(md),
             "zero_influence": {k: zero.get(k) for k in ("fixed_parameters", "sites_without_kinase_inflow") if zero.get(k)}}
+
+
+def _dropped_kinases(md: dict) -> dict | None:
+    """Ids and counts only: the card is published, and the list of lost edges is part of the network."""
+    d = (md.get("regulators") or {}).get("kinases_without_data") or {}
+    if not d.get("kinases"):
+        return None
+    return {"kinases": d["kinases"], "n_edges_dropped": len(d.get("dropped_edges") or []),
+            "n_sites_without_any_kinase": len(d.get("sites_without_any_kinase") or [])}
+
+
+def edges_in_bundle(bundle: Path) -> list[str]:
+    """Files of the bundle that hold the network's edges: its tables, the engine's edge inputs, lists of dropped edges. The
+    fitted model's own wiring (SBML, weight matrices) is not counted."""
+    if bundle.suffix != ".zip":
+        files = {str(f.relative_to(bundle)): f.read_bytes() for f in bundle.rglob("*") if f.is_file()}
+    else:
+        with zipfile.ZipFile(bundle) as z:
+            files = {n.split("/", 1)[-1]: z.read(n) for n in z.namelist()}
+    found = []
+    for name, body in files.items():
+        tables = name.startswith(f"{STUDY_DIR}/network/") and Path(name).stem in ("edges", "nodes")
+        inputs = (name.startswith(("provenance/inputs/", "provenance/study/inputs/"))
+                  and any(k in name for k in ("kinase_net", "tf_net", "tf_signs")) and len(body.splitlines()) > 1)
+        if tables or inputs:
+            found.append(name)
+        elif name == "provenance/metadata.json":
+            md = json.loads(body)
+            regulators = md.get("regulators") or {}
+            if regulators.get("dropped_edges") or (regulators.get("kinases_without_data") or {}).get("dropped_edges"):
+                found.append(name)
+    return sorted(found)
 
 
 def network_card(bundle: Path, man: dict) -> dict | str:
@@ -213,25 +246,33 @@ def network_card(bundle: Path, man: dict) -> dict | str:
     if man["study"].get("network") is None:
         return NO_NETWORK
     manifest = _under(bundle, f"{STUDY_DIR}/network/manifest.json")
-    return {"licences": manifest.get("licences"), "files_sha256": files,
+    storage = man["study"].get("network_storage", "copy")
+    if storage == "reference":          # the tables are not in the bundle: their hashes are in the reference
+        files = _under(bundle, f"{STUDY_DIR}/network/network_reference.json").get("files_sha256")
+    return {"storage": storage, "licences": manifest.get("licences"), "files_sha256": files,
             "input_sha256": (manifest.get("input") or {}).get("sha256"),
             "ptmweave_version": manifest.get("ptmweave_version")}
 
 
-def check_network_licence(network, lic: dict, key: str) -> None:
-    """ptmweave's M-2: a public run carries the network, which has its own terms."""
+def check_network_licence(network, lic: dict, key: str, edges: list[str]) -> None:
+    """ptmweave's M-2: a public run carries the network, which has its own terms. `edges`: edges_in_bundle()."""
     if network == NO_NETWORK:
         return
     terms = network.get("licences")
     if not isinstance(terms, dict) or not {"non_commercial", "no_redistribution"} <= set(terms):
         raise L.LicenceError("the network's manifest.json does not say whether it may be redistributed (licences."
                              "non_commercial, licences.no_redistribution); refusing to publish it")
-    for flag, words in (("no_redistribution", "forbids redistribution, or its terms are unknown"),
-                        ("non_commercial", "holds non-commercial data")):
-        if terms[flag] and not lic.get(f"accepts_{flag}_network"):
-            raise L.LicenceError(f"{key}: the network {words} ({', '.join(map(str, terms.get('licences') or []))}); refusing "
-                                 f"to publish. Register it as private, or decide yourself and set accepts_{flag}_network "
-                                 "= true in the licence record")
+    named = ", ".join(map(str, terms.get("licences") or []))
+    if terms["no_redistribution"]:
+        if network.get("storage") != "reference":
+            raise L.LicenceError(f"{key}: the network forbids redistribution, or its terms are unknown ({named}); only a "
+                                 "run that stored it by reference can be published")
+        if edges:
+            raise L.LicenceError(f"{key}: the network is stored by reference, but the bundle still holds its edges in "
+                                 f"{', '.join(edges)} ({named}); refusing to publish it. Register it as private")
+    if terms["non_commercial"] and not lic.get("accepts_non_commercial_network"):
+        raise L.LicenceError(f"{key}: the network holds non-commercial data ({named}); refusing to publish. Register it as "
+                             "private, or decide yourself and set accepts_non_commercial_network = true in the licence record")
 
 
 def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_path, run_record=None, allow_synthetic=False,
@@ -279,7 +320,7 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
                             + "\n- ".join(wrong))
     network = network_card(bundle, man)
     if public:
-        check_network_licence(network, L.load(run["study_key"], root), run["study_key"])
+        check_network_licence(network, L.load(run["study_key"], root), run["study_key"], edges_in_bundle(bundle))
         if found := local_paths(bundle):
             raise ValueError(f"the bundle names a home folder in {', '.join(found)}; refusing to publish it. Fit again from "
                              "a neutral folder (docs/LICENSING.md): a bundle cannot be edited")

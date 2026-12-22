@@ -42,7 +42,7 @@ SPEC_KEYS = {"run": {"id", "study_key", "kinase", "gene"}, "model": {"mechanism"
 
 # [networkmodel] keys that phoskintime.study sets from the folder
 STUDY_OWNED = {"ms", "rna", "kinase_net", "tf_net", "mechanism", "time_unit", "output_dir", "dataset_manifest",
-               "noise_sd_file", "timepoints"}
+               "noise_sd_file", "timepoints", "conditions", "collectri"}
 
 
 def check_spec(spec: dict) -> None:
@@ -76,11 +76,15 @@ def network_spec(spec: dict) -> dict:
     n = spec.get("network")
     if not n:
         raise ValueError("the run spec needs a [network] table: none = true, path = ..., or sources + min_evidence")
-    if unknown := sorted(set(n) - {"none", "path", "sources", "min_evidence", "expand"}):
+    if unknown := sorted(set(n) - {"none", "path", "sources", "min_evidence", "expand", "storage", "build"}):
         raise ValueError(f"[network] unknown key(s) {unknown}")
     kinds = [k for k, on in (("none", n.get("none")), ("path", n.get("path")), ("build", n.get("sources"))) if on]
     if len(kinds) != 1 or (kinds == ["build"] and not n.get("min_evidence")):
         raise ValueError("[network] give one of: none = true; path; sources and min_evidence")
+    if n.get("storage", "copy") not in ("copy", "reference"):
+        raise ValueError("[network] storage must be copy or reference")
+    if n.get("build") and kinds != ["path"]:
+        raise ValueError("[network] build is the command of a network given by path; with sources the kit writes it")
     return {**n, "kind": kinds[0]}
 
 
@@ -244,6 +248,28 @@ def _safe_place(out: Path, root: Path) -> None:
         raise ValueError(f"{out}: a study folder holds study data; inside the registry write it under private/ or work/")
 
 
+ENTITIES = "network_entities.csv"
+
+
+def network_reference(net: dict, network_dir: Path) -> dict:
+    """[study] keys that keep the network's edges out of the run's copy of the folder; {} for a network stored as a copy.
+
+    phoskintime requires this for a manifest that says no_redistribution. The build command goes into the bundle, so it
+    names no folder of this computer."""
+    terms = json.loads((network_dir / "manifest.json").read_text()).get("licences") or {}
+    if not (terms.get("no_redistribution") or net.get("storage") == "reference"):
+        return {}
+    if net["kind"] == "path":
+        command = net.get("build")
+        if not command:
+            raise ValueError("this network is stored by reference (no_redistribution, or storage = \"reference\"): give "
+                             "[network] build = \"ptmweave build ... -o network\", the command that builds it")
+    else:
+        command = (f"ptmweave build {ENTITIES} -o network --sources {','.join(net['sources'])} "
+                   f"--min-evidence {net['min_evidence']}" + (f" --expand {net['expand']}" if net.get("expand") else ""))
+    return {"network_storage": "reference", "network_build": command}
+
+
 def _one_drive_source(spec: dict, mechanism: Path) -> None:
     """A mechanism's own `[[inputs]] kinase_drive` replaces the drive rows of the data, so the run card would state a drive the
     model did not use. One of the two declares it."""
@@ -279,10 +305,13 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     if net["kind"] == "path":
         shutil.copytree(root / net["path"], out / "network", dirs_exist_ok=True)
     elif net["kind"] == "build":
-        entities = out.parent / f"{out.name}.entities.csv"      # beside the folder: not part of the study
+        entities = out / ENTITIES                               # in the folder: a rebuild by reference reads it
         _entities(sheets["phospho"]).to_csv(entities, index=False)
         weave.build_network(entities, out / "network", sources=net["sources"], min_evidence=net["min_evidence"],
                             expand=net.get("expand"), mapping=mapping, cache=cache, offline=offline)
+    if net["kind"] != "none" and (stored := network_reference(net, out / "network")):
+        doc["study"].update(stored)
+        (out / "config.toml").write_text(tomlkit.dumps(doc))
     # the template's README names the folder's absolute path, and the bundle carries every file of the folder
     (out / "README.md").write_text(f"# Study {spec['run']['id']}\n\nWritten by `pkt-models build`; run it with "
                                    "`phoskintime.study.run`.\n")
@@ -293,6 +322,11 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     if not report["ok"]:
         raise ValueError("the study folder does not pass `phoskintime study check`:\n- " +
                          "\n- ".join(report["validation"]["errors"]))
+    dropped = (report["validation"].get("counts") or {}).get("kinases_without_data") or {}
+    if dropped.get("kinases"):
+        print(f"kinases without data or a drive, left out by phoskintime ({len(dropped['kinases'])}): "
+              f"{', '.join(dropped['kinases'])}; {len(dropped.get('dropped_edges') or [])} edge(s), "
+              f"{len(dropped.get('sites_without_any_kinase') or [])} site(s) left without a kinase")
     return out
 
 

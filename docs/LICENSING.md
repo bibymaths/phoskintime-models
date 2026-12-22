@@ -23,9 +23,11 @@ What the tools do with it:
   - records that the kit read from the ChronosPTM API itself, not from a file and not emulated;
   - a bundle without paths to a home folder (next section);
   - the same for the study of a measured drive, if the run uses one;
-  - a network that allows it. A bundle carries the study's `network/`. If its manifest says `non_commercial` or
-    `no_redistribution`, or does not state both, publishing is refused unless the study's licence record says
-    `accepts_non_commercial_network = true` or `accepts_no_redistribution_network = true`. That is the owner's decision.
+  - a network that allows it. Publishing is refused if the network's manifest does not state `non_commercial` and
+    `no_redistribution`. A `no_redistribution` network is published only when it is stored by reference (the bundle holds its
+    manifest, hashes and build command) and no edge table or edge list is left in the bundle; no licence-record key changes
+    that. A `non_commercial` one needs `accepts_non_commercial_network = true` in the study's licence record: the owner's
+    decision. The fitted model's own wiring is in every bundle and is not counted as the network's edges.
 - `private/` and `*.pdf`, `*.xlsx` are gitignored. Papers, supplements and the working digitized files stay local.
 
 ## Public runs: work in a neutral folder

@@ -25,8 +25,9 @@ PostgreSQL, docker, the 1.1 migration, public mode on a real server, the fronten
 
 ## phoskintime: P-1 to P-10 against the next release
 
-Re-run on 2026-12-22 on invented data with phoskintime `develop` `c4f89ef` **plus uncommitted changes** (version 0.7.2, not
-released). Check each again on the release before the pin moves. "Run" = run here; "read" = read in its code or docs only.
+Re-run on 2026-12-22 on invented data (and, for the network, real public ids) with phoskintime `develop` `e77ba1c` (version
+0.7.2, not released) and ptmweave 0.2.1. Check again on the release before the pin moves. "Run" = run here; "read" = read in
+its code or docs only.
 
 | id | finding on 0.7.1 | status | how checked |
 |---|---|---|---|
@@ -38,18 +39,20 @@ released). Check each again on the release before the pin moves. "Run" = run her
 | P-6 | `producer.git_commit` was the HEAD of the surrounding repository. | **Fixed**: null, with a `code_fingerprint`. | run |
 | P-7 | `cannot allocate memory in static TLS block`. | **Still open.** The printed fit command sets `GLIBC_TUNABLES`. | run |
 | P-8 | A script piped through stdin fails. | **Still open**: `study check` then returns `ok = False` with "Connection reset by peer". | run |
-| P-9 | A bundle records absolute paths. | **Still open for study runs.** With `portable_paths = true`, `provenance/study/config.toml` and `provenance/study/study.json` in the bundle still name the study and run folders. `register --public` refuses such a bundle; a public run must be fitted from a folder outside any home folder. | run |
+| P-9 | A bundle records absolute paths. | **Still open for study runs.** With `portable_paths = true`, seven files of the bundle still name the study or run folder (`provenance/command.txt`, `config_resolved.yaml`, `console.log`, `metadata.json`, `study/config.toml`, `study/study.json`, `petab/v1/phoskintime_reference.json`). `register --public` refuses a bundle that names a home folder; fit a public run from outside one. | run |
 | P-10 | A finished run writes every export by default. | **Still open**: the study template has no `exports` line. The kit writes `exports = "none"`, and then none were written. | run (none), read (default) |
 
 ### New findings
 
 | id | finding | effect | proposal |
 |---|---|---|---|
-| P-11 | A study folder cannot take KinOpt or TFOpt workbooks: it sets `kinopt` and `tfopt` to "" and only `kinopt_run_dir` can be set. | The kit cannot offer them as inputs named in the run spec, and refuses them in `[config.networkmodel]`. | `[study] kinopt = "..."`, `tfopt = "..."`, relative to the folder, copied into the bundle. |
-| P-12 | `phoskintime mechanism convert` fails on a format-1 mechanism without synthesis (`models/stat5_pulse.toml`): it adds a `synth` assignment that reads `{A}`, an undeclared group. | The kit's mechanism cannot be converted; specs that name it cannot be built with the new release. | Add `synth` only when the file declares a synthesis reaction. |
+| P-11 | A study folder could not take KinOpt or TFOpt workbooks. | **Fixed** in phoskintime (`[study] kinopt`, `tfopt`, `kinopt_run_dir`). The kit does not offer them yet, and no check of the network hash of such a bundle was found. | read |
+| P-12 | **Still open** (run). `phoskintime mechanism convert` fails on a format-1 mechanism without synthesis (`models/stat5_pulse.toml`): it adds a `synth` assignment that reads `{A}`, an undeclared group. | The kit's mechanism cannot be converted; specs that name it cannot be built with the new release. | Add `synth` only when the file declares a synthesis reaction. |
 | P-13 | A study run records the mechanism's absolute path (`metadata.json` `study.config_set`), and the study template's README names the folder's absolute path. The bundle carries the folder. | Part of P-9. The kit overwrites the README. | Record paths relative to the study folder. |
-| P-14 | `docs/ecosystem/CONTRACTS.md` was not found (GitHub, or the working copy). | The kit follows the contract text it was given, `common/bundle/contract/` and `docs/Documentation/study.md`. | Add the file, or name the right one. |
-| P-15 | `study check` warns three times on every study without KinOpt and TFOpt workbooks (two "result file not found: ''", one `edge_without_alpha`). | A CI job that fails on any warning fails on every such study. The kit's test allows these three only. | No warning when the study declares no KinOpt or TFOpt input. |
+| P-14 | `docs/ecosystem/CONTRACTS.md` was missing. | **Fixed**: the file is there, and the kit was checked against it. | read |
+| P-15 | `study check` warns on every study without KinOpt and TFOpt workbooks, and once more for each kinase without data, calling it a "constant drive" although its edges are dropped. | A CI job that fails on any warning fails on every such study. The kit's test allows these warnings only. | No warning when no KinOpt or TFOpt input is declared; say "dropped". |
+| P-16 | **A network stored by reference still has its edges in the bundle**: `provenance/inputs/00_kinase_net.csv`, `01_tf_net.csv`, and the lists of dropped edges in `provenance/metadata.json`. `docs/ecosystem/CONTRACTS.md` section 7 says the edge copies are left out. | A `no_redistribution` network cannot be published: `register --public` refuses, naming the files. | Leave the engine's edge inputs out of the bundle, and record dropped edges as counts or kinase ids. Say whether the fitted model's wiring (SBML, weight matrices) may be published. |
+| P-17 | A study bundle with a network by reference was written with `bundle_schema` 1.3; CONTRACTS section 7 says study bundles are 1.6. | None in the kit, which accepts 1.2 to 1.6. | Write the documented version, or document the rule. |
 
 ## ptmweave 0.2.1
 
@@ -59,8 +62,8 @@ one real site id with invented values, then the kit's `build` and `study check`.
 
 | id | finding | effect |
 |---|---|---|
-| W-2 | The OmniPath network of that build is flagged `no_redistribution` (some terms do not allow it or are unknown). | `register --public` refuses such a study unless its licence record says `accepts_no_redistribution_network = true`: the owner's decision. |
-| W-3 | A network with upstream regulators holds many kinases (21 in that build), and phoskintime refuses a kinase with neither protein data nor a declared input. | Each needs a drive in the run spec or protein data; `fetch` reads PTM sites only. The kit assumes no drive on its own. |
+| W-2 | The OmniPath network of that build is flagged `no_redistribution` (some terms do not allow it or are unknown). | phoskintime then requires it to be stored by reference, which `build` does. Publishing still waits for P-16. |
+| W-3 | A network with upstream regulators holds many kinases (21 in that build). | phoskintime leaves out the ones with neither protein data nor a declared drive (18 with one drive declared); `build` prints them and the run card lists them. |
 
 The `kinase_library` source needs ptmlink, which is not on PyPI. It is in no example, and was not run.
 
@@ -71,7 +74,7 @@ The `kinase_library` source needs ptmlink, which is not on PyPI. It is in no exa
   spec and the fetched folder give. It does not rebuild the network from the spec's sources.
 - `fetch --records FILE` cannot tell whether the file came from ChronosPTM. The run card then says "records file stated to be
   ChronosPTM output".
-- KinOpt and TFOpt inputs are not offered (P-11).
+- KinOpt and TFOpt inputs are not offered yet (P-11), so there is no `--allow-network-mismatch`.
 - The run specs in `runs/` were written for 0.7.1: they have no `[network]` and name a format-1 mechanism. `build` refuses
   them. Their registered runs are unchanged. A new run of such a study needs a new spec and a format-2 mechanism written by
   the owner (P-12).

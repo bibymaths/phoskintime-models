@@ -191,13 +191,41 @@ def test_public_needs_records_read_from_the_api(reg, ref, match):
 OPEN = {"licences": ["CC0"], "non_commercial": False, "no_redistribution": False}
 
 
-@pytest.mark.parametrize("flag", ["non_commercial", "no_redistribution"])
-def test_network_terms_block_public_unless_the_licence_record_accepts_them(reg, flag):
-    terms = {**OPEN, flag: True}
-    reg.refused(licence.LicenceError, f"accepts_{flag}_network", visibility="public", terms=terms)
+def test_non_commercial_network_blocks_public_unless_the_licence_record_accepts_it(reg):
+    terms = {**OPEN, "non_commercial": True}
+    reg.refused(licence.LicenceError, "accepts_non_commercial_network", visibility="public", terms=terms)
     assert reg.go(S.spec(run={"id": "private1"}), terms=terms).is_file()
-    reg.record(S.KEY, more=f"accepts_{flag}_network = true\n")
+    reg.record(S.KEY, more="accepts_non_commercial_network = true\n")
     assert reg.go(S.spec(run={"id": "public1"}), visibility="public", terms=terms).is_file()
+
+
+CLOSED_NET = {**OPEN, "no_redistribution": True}
+BY_REFERENCE = {"terms": CLOSED_NET, "bundle_args": {"reference": True}}
+
+
+def test_no_redistribution_network_is_published_only_by_reference_and_without_edges(reg):
+    reg.record(S.KEY, more="accepts_no_redistribution_network = true\n")        # no longer accepted
+    reg.refused(licence.LicenceError, "only a run that stored it by reference", visibility="public", terms=CLOSED_NET)
+    assert reg.go(S.spec(run={"id": "private1"}), terms=CLOSED_NET).is_file()
+    card = reg.go(S.spec(run={"id": "public1"}), visibility="public", **BY_REFERENCE)
+    assert _card(card)["network"]["storage"] == "reference" and "edges.csv" in _card(card)["network"]["files_sha256"]
+
+
+@pytest.mark.parametrize("name, body", [
+    ("provenance/inputs/00_kinase_net.csv", "GeneID,Psite,Kinase\nP1,Y_1,K1\n"),
+    ("provenance/inputs/01_tf_net.csv", "Source,Target\nT1,P1\n"),
+    ("provenance/study/folder/network/edges.parquet", "x"),
+    ("provenance/metadata.json", '{"regulators": {"kinases_without_data": {"dropped_edges": [["P1", "Y_1", "K1"]]}}}')])
+def test_edges_left_in_a_by_reference_bundle_block_public(reg, name, body):
+    args = {"reference": True, "members": {name: body}}
+    reg.refused(licence.LicenceError, f"still holds its edges in {name}", visibility="public", terms=CLOSED_NET, bundle_args=args)
+
+
+def test_card_lists_kinases_left_out_without_listing_their_edges(reg):
+    regulators = {"kinases_without_data": {"kinases": ["K9"], "dropped_edges": [["P1", "Y_1", "K9"]], "sites_without_any_kinase": []}}
+    d = _card(reg.go(bundle_args={"metadata": {"regulators": regulators}}))
+    assert d["labels"]["kinases_without_data"] == {"kinases": ["K9"], "n_edges_dropped": 1, "n_sites_without_any_kinase": 0}
+    assert "Y_1" not in json.dumps(d)
 
 
 def test_a_network_that_does_not_state_its_terms_is_not_published(reg):

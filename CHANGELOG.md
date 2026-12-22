@@ -18,6 +18,8 @@ for canonical ids and networks.
 - Several kinases and conditions in one study.
 - Network from `ptmweave build` or a folder; its licences and hashes on the card; `--public` follows its terms.
 - `register --allow-unconverged` and `--unfitted`.
+- A `no_redistribution` network is stored by reference; public registration needs a bundle without its edges.
+- Kinases phoskintime leaves out for lack of data are printed by `build` and listed on the run card.
 - `examples/study_demo/` (invented).
 
 ### Fixed

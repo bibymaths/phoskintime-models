@@ -1,5 +1,5 @@
 """What `pkt-models build` puts in a study folder: the sheets, the drives, the settings. Invented numbers."""
-import tomllib
+import json, tomllib
 import numpy as np, pandas as pd, pytest
 from pktmodels import build, cli, pkt, weave
 from pktmodels.util import ROOT
@@ -151,6 +151,21 @@ def test_run_specs_without_a_network_table_are_refused_not_guessed(tmp_path):
         build.network_spec(build.load_run(ROOT / "runs" / "vujanac2026_treg_il2_pulse.toml"))
 
 
+def _manifest(tmp_path, **terms):
+    (tmp_path / "manifest.json").write_text(json.dumps({"licences": {"no_redistribution": False, **terms}}))
+    return tmp_path
+
+
+def test_a_no_redistribution_network_is_stored_by_reference_with_a_command_without_local_paths(tmp_path):
+    built = {"kind": "build", "sources": ["omnipath"], "min_evidence": "curated", "expand": "upstream:1"}
+    got = build.network_reference(built, _manifest(tmp_path, no_redistribution=True))
+    assert got == {"network_storage": "reference", "network_build":
+                   "ptmweave build network_entities.csv -o network --sources omnipath --min-evidence curated --expand upstream:1"}
+    assert build.network_reference(built, _manifest(tmp_path)) == {}
+    with pytest.raises(ValueError, match="build = "):
+        build.network_reference({"kind": "path"}, _manifest(tmp_path, no_redistribution=True))
+
+
 def test_a_drive_is_declared_once_by_the_spec_or_by_the_mechanism(tmp_path):
     (tmp_path / "m.toml").write_text('[[inputs]]\nid = "kinase_drive"\nkind = "expr"\nvalue = "exp(-t)"\ngrid = [0, 5]\n')
     with pytest.raises(ValueError, match="keep one"):
@@ -187,6 +202,12 @@ def test_a_blank_drive_value_fails_study_check(tmp_path):
 
 
 @needs_study
+def test_the_example_shows_the_kinase_phoskintime_leaves_out(tmp_path, capsys):
+    S.example.build_demo(tmp_path)
+    assert "left out by phoskintime (1): K00002" in capsys.readouterr().out
+
+
+@needs_study
 def test_the_invented_example_builds_and_passes_study_check(tmp_path):
     study, fetched = S.example.build_demo(tmp_path)
     assert {"config.toml", "data.xlsx", "mechanism.toml", "network"} <= {p.name for p in study.iterdir()}
@@ -200,6 +221,7 @@ def test_the_built_example_has_no_unexpected_study_check_warning(tmp_path):
     """The template of `study init`, filled by the kit, passes `study check`."""
     study_dir, _ = S.example.build_demo(tmp_path)
     report = pkt.study().check(study_dir)
-    # without a KinOpt workbook phoskintime warns about them (docs/GAPS.md P-15); any other warning fails
-    other = [w for w in report["validation"]["warnings"] if not w.startswith(("kinopt:", "tfopt:", "edge_without_alpha"))]
+    # without KinOpt/TFOpt workbooks, and with a kinase that has no data, phoskintime warns (docs/GAPS.md P-15)
+    expected = ("kinopt:", "tfopt:", "edge_without_alpha", "alpha_row_sum", "network_entity_without_data")
+    other = [w for w in report["validation"]["warnings"] if not w.startswith(expected)]
     assert report["ok"] and not other, other
