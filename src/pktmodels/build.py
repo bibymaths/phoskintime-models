@@ -4,9 +4,7 @@ The folder holds config.toml, mechanism.toml, data.xlsx and, unless the spec say
 through `phoskintime.study.run(folder)`. Every setting is written as TOML from the run spec; no text is edited. Prescribed
 (unmeasured) inputs are declared in the spec, written to the `protein` sheet and named in `[networkmodel] prescribed`."""
 from __future__ import annotations
-import hashlib, zipfile
-import json
-import tomllib, shutil, tomllib
+import json, shutil, tomllib
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -94,7 +92,22 @@ def fetched_data(folder) -> tuple[dict[str, pd.DataFrame], dict]:
     folder = Path(folder)
     if not (folder / "data.xlsx").is_file():
         raise ValueError(f"{folder}: no data.xlsx (fetch again with this version of the kit)")
-    return F.read_sheets(folder / "data.xlsx"), json.loads((folder / "data_ref.json").read_text())
+    if not all((folder / n).is_file() for n in F.ID_FILES):
+        raise ValueError(f"{folder}: no {' and '.join(F.ID_FILES)} (fetch again with this version of the kit)")
+    sheets = F.read_sheets(folder / "data.xlsx")
+    ids = [pd.read_csv(folder / n, dtype=str, keep_default_na=False) for n in F.ID_FILES]
+    return {**sheets, "ids": F.attach_ids(ids[0], *ids)}, json.loads((folder / "data_ref.json").read_text())
+
+
+def mapped(sheets: dict, layer: str) -> pd.DataFrame:
+    """The rows of a layer that have a canonical id, with it as `ptm_id`: the rows phoskintime reads."""
+    table = sheets[layer].copy()
+    known = {tuple(r[c] for c in F.ENTITY): r["ptm_id"] for r in sheets["ids"].to_dict("records") if r["status"] == "ok"}
+    clean = lambda v: "" if pd.isna(v) else (f"{v:g}" if isinstance(v, float) else str(v))
+    table["ptm_id"] = [known.get(tuple(clean(r.get(c, "")) for c in F.ENTITY)) for r in table.to_dict("records")]
+    table = table[table.ptm_id.notna()].reset_index(drop=True)
+    table["protein"] = table.ptm_id.str.split("-").str[0]
+    return table
 
 
 def load_drive(spec: dict, folder) -> tuple[dict, dict] | None:
@@ -124,7 +137,7 @@ def _measured_series(d: dict, t: np.ndarray, condition: str, drive_data) -> dict
     if "grid_min" in d or "k_per_min" in d:
         raise ValueError("[prescribed.drive] a measured drive takes no k_per_min or grid_min: its times are the measured ones")
     sheets, ref = drive_data
-    s = sheets["phospho"]
+    s = mapped(sheets, "phospho")
     row = s[s.ptm_id == d["ptm_id"]]
     if "condition" in s.columns:
         row = row[row.condition.astype(str) == condition]
@@ -157,9 +170,12 @@ def drive_series(d: dict, times_min, condition: str = "default", drive_data=None
 
 
 def study_tables(spec: dict, sheets: dict, data_ref: dict, drive_data=None) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """(the sheets of the study's data.xlsx, the prescribed rows). `register` rebuilds them to check a bundle."""
+    """(the sheets of the study's data.xlsx, the prescribed proteins). `register` rebuilds them to check a bundle.
+
+    The measured sheets are the fetched ones, unmapped rows included: ids.csv says why phoskintime leaves those out.
+    Prescribed rows go into the `protein` sheet with their accession as `ptm_id`, in the sheet's own unit and value type."""
     check_spec(spec)
-    phospho = sheets["phospho"]
+    phospho = mapped(sheets, "phospho")
     conds = sorted(phospho.condition.astype(str).unique()) if "condition" in phospho.columns else ["default"]
     unit = data_ref["study_time_unit"]
     t = sorted(_minutes(c, unit) for c in _times(phospho))
@@ -169,10 +185,13 @@ def study_tables(spec: dict, sheets: dict, data_ref: dict, drive_data=None) -> t
     pool = spec.get("prescribed", {}).get("protein_pool", "none")
     if pool not in ("conserved", "none"):
         raise ValueError("[prescribed] protein_pool must be conserved or none")
+    measured = set(mapped(sheets, "protein").protein) if "protein" in sheets else set()
+    if both := sorted(measured & {d["node"] for d in all_drives}):
+        raise ValueError(f"[prescribed.drive] {both}: the protein is measured; a drive cannot replace data")
     rows, nodes = [], []
     for cond in conds:
         if pool == "conserved":
-            for protein in sorted(phospho.protein.astype(str).unique()):
+            for protein in sorted(set(phospho.protein) - measured):
                 rows.append({"protein": protein, "condition": cond, "values": dict.fromkeys(t, 1.0)})
                 nodes.append(protein)
         for d in all_drives:
@@ -183,25 +202,38 @@ def study_tables(spec: dict, sheets: dict, data_ref: dict, drive_data=None) -> t
     for d in all_drives:        # a node with a drive in one condition only would be read as 1 in the others
         if lacking := [c for c in conds if not any(r["protein"] == d["node"] and r["condition"] == c for r in rows)]:
             raise ValueError(f"[prescribed.drive] {d['node']}: no drive for condition(s) {lacking}")
-    out = {"phospho": phospho}
-    meta = [sheets["meta"][sheets["meta"].sheet == "phospho"]]
+    out = {k: sheets[k] for k in ("phospho", "protein", "mrna", "conditions") if k in sheets}
+    meta = sheets["meta"]
     if rows:
+        label = (lambda x: F.time_label(x / F.MINUTES_PER_UNIT[unit])) if measured else F.time_label
+        value = np.log2 if measured else float
         grid = sorted({x for r in rows for x in r["values"]})
-        out["protein"] = pd.DataFrame([{"protein": r["protein"], **({"condition": r["condition"]} if conds != ["default"] else {}),
-                                        **{F.time_label(x): r["values"].get(x, np.nan) for x in grid}} for r in rows])
-        meta.append(pd.DataFrame([{"sheet": "protein", "time_unit": "min", "value_type": "linear_fc", "baseline": np.nan}]))
-    out["meta"] = pd.concat(meta, ignore_index=True)
-    if "conditions" in sheets:
-        out["conditions"] = sheets["conditions"]
+        prescribed = pd.DataFrame([{"protein": r["protein"], "ptm_id": r["protein"],
+                                    **({"condition": r["condition"]} if conds != ["default"] else {}),
+                                    **{label(x): value(r["values"].get(x, np.nan)) for x in grid}} for r in rows])
+        if measured:
+            table = pd.concat([sheets["protein"], prescribed], ignore_index=True)
+            names = [c for c in table.columns if c not in _times(table)]
+            out["protein"] = table[[*names, *sorted(_times(table), key=float)]]
+        else:
+            out["protein"] = prescribed
+            meta = pd.concat([meta[meta.sheet != "protein"], pd.DataFrame([{"sheet": "protein", "time_unit": "min",
+                              "value_type": "linear_fc", "baseline": np.nan}])], ignore_index=True)
+    out["meta"] = meta
     return out, sorted(set(nodes))
 
 
-def settings(spec: dict, prescribed: list[str]) -> dict[str, dict]:
+def measured_layers(sheets: dict) -> set[str]:
+    return {x for x in F.LAYERS.values() if x in sheets}
+
+
+def settings(spec: dict, prescribed: list[str], measured=("phospho",)) -> dict[str, dict]:
     """{table: {key: value}} written into config.toml: the kit's choices, then [fit], then [config.<table>]."""
     fit = spec.get("fit", {})
     if unknown := sorted(set(fit) - set(FIT_KEYS)):
         raise ValueError(f"[fit] unknown key(s) {unknown}; put other settings under [config.networkmodel]")
-    nm = {"lambda_protein": 0.0, "lambda_rna": 0.0, "lambda_phospho": 1.0,    # protein rows are prescribed, no mRNA
+    # a layer enters the fit when it was measured; prescribed protein rows never do
+    nm = {**{f"lambda_{k}": float(layer in measured) for k, layer in (("protein", "protein"), ("rna", "mrna"), ("phospho", "phospho"))},
           "seed": int(fit.get("seed", 42)), "n_starts": int(fit.get("n_starts", 4)), "exports": exports_setting(spec),
           "portable_paths": True}
     if prescribed:
@@ -237,8 +269,8 @@ def _merge(doc, values: dict) -> None:
 
 
 def _entities(phospho: pd.DataFrame) -> pd.DataFrame:
-    e = phospho[["protein", "residue", "position", "ptm"]].drop_duplicates()
-    return e.rename(columns={"protein": "uniprot"})
+    e = phospho.ptm_id.drop_duplicates().str.split("-", expand=True)
+    return e.set_axis(["uniprot", "residue", "position", "ptm"], axis=1)
 
 
 def _safe_place(out: Path, root: Path) -> None:
@@ -281,40 +313,6 @@ def tool_inputs(spec: dict) -> dict[str, str]:
     return tools
 
 
-def network_sha256_of(edges: Path) -> str:
-    return hashlib.sha256(Path(edges).read_bytes()).hexdigest()
-
-
-def network_sha256(folder: Path) -> str | None:
-    """sha256 of the study network's edge table."""
-    found = sorted(Path(folder, "network").glob("edges.*"))
-    return network_sha256_of(found[0]) if found else None
-
-
-def tool_network_mismatches(folder: Path, spec: dict) -> list[dict]:
-    """KinOpt/TFOpt results that cannot be shown to come from the study's network. A run bundle shows it with
-    manifest["network"]["edges_sha256"]; KinOpt and TFOpt do not write it yet (docs/GAPS.md W-4), and a workbook cannot."""
-    ours, out = network_sha256(folder), []
-    for name, path in tool_inputs(spec).items():
-        if name == "kinopt_run_dir":
-            continue
-        theirs = None
-        copy = Path(folder) / TOOLS_DIR / Path(path).name
-        if zipfile.is_zipfile(copy) and copy.name.endswith(f".{name}.zip"):
-            with zipfile.ZipFile(copy) as z:
-                manifest = next((n for n in z.namelist() if n.count("/") == 1 and n.endswith("/manifest.json")), None)
-                theirs = (json.loads(z.read(manifest)).get("network") or {}).get("edges_sha256") if manifest else None
-        if theirs is None or theirs != ours:
-            out.append({"tool": name, "file": Path(path).name, "network_of_the_tool_run": theirs or "not recorded",
-                        "network_of_the_study": ours or "no network"})
-    return out
-
-
-def mismatch_text(found: list[dict]) -> str:
-    return "; ".join(f"{m['tool']} ({m['file']}): network {m['network_of_the_tool_run']}, the study's {m['network_of_the_study']}"
-                     for m in found)
-
-
 def _one_drive_source(spec: dict, mechanism: Path) -> None:
     """A mechanism's own `[[inputs]] kinase_drive` replaces the drive rows of the data, so the run card would state a drive the
     model did not use. One of the two declares it."""
@@ -346,7 +344,7 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     sheets, data_ref = fetched_data(fetched)
     net = network_spec(spec)
     tables, prescribed = study_tables(spec, sheets, data_ref, load_drive(spec, drive))
-    conf_values = settings(spec, prescribed)
+    conf_values = settings(spec, prescribed, measured_layers(sheets))
     _one_drive_source(spec, root / spec["model"]["mechanism"])
     lib = study()
     lib.init(out, network=net["kind"] != "none")                 # refuses a folder that is not empty
@@ -354,6 +352,8 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     with pd.ExcelWriter(out / "data.xlsx") as xw:
         for name, table in tables.items():
             table.to_excel(xw, sheet_name=name, index=False)
+    for name in F.ID_FILES:
+        shutil.copyfile(Path(fetched) / name, out / name)
     doc = tomlkit.parse((out / "config.toml").read_text())
     doc["study"]["name"] = spec["run"]["id"]
     _merge(doc, conf_values)
@@ -364,16 +364,14 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
         shutil.copytree(root / net["path"], out / "network", dirs_exist_ok=True)
     elif net["kind"] == "build":
         entities = out / ENTITIES                               # in the folder: a rebuild by reference reads it
-        _entities(sheets["phospho"]).to_csv(entities, index=False)
+        _entities(mapped(sheets, "phospho")).to_csv(entities, index=False)
         weave.build_network(entities, out / "network", sources=net["sources"], min_evidence=net["min_evidence"],
                             expand=net.get("expand"), mapping=mapping, cache=cache, offline=offline)
     stored = network_reference(net, out / "network") if net["kind"] != "none" else {}
-    if extra := {**stored, **_place_tools(spec, root, out)}:
+    allowed = {"allow_network_mismatch": True} if allow_network_mismatch else {}
+    if extra := {**stored, **_place_tools(spec, root, out), **allowed}:
         doc["study"].update(extra)
         (out / "config.toml").write_text(tomlkit.dumps(doc))
-    if (found := tool_network_mismatches(out, spec)) and not allow_network_mismatch:
-        raise ValueError(f"the KinOpt/TFOpt input is not shown to come from the study's network: {mismatch_text(found)}. "
-                         "Fit the tool on this network, or give --allow-network-mismatch (the run card then says so)")
     # the template's README names the folder's absolute path, and the bundle carries every file of the folder
     (out / "README.md").write_text(f"# Study {spec['run']['id']}\n\nWritten by `pkt-models build`; run it with "
                                    "`phoskintime.study.run`.\n")
@@ -384,6 +382,8 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     if not report["ok"]:
         raise ValueError("the study folder does not pass `phoskintime study check`:\n- " +
                          "\n- ".join(report["validation"]["errors"]))
+    for line in report["validation"]["warnings"]:
+        print(f"warning: {line}")
     dropped = (report["validation"].get("counts") or {}).get("kinases_without_data") or {}
     if dropped.get("kinases"):
         print(f"kinases without data or a drive, left out by phoskintime ({len(dropped['kinases'])}): "

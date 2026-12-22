@@ -50,6 +50,10 @@ def served(tmp_path):
             else:
                 hit = [s for s in studies if s["key"] == q["key"]]
                 reply = served_records(hit[0], records.get(hit[0]["id"], [])) if len(hit) == 1 else []
+                if u.path == "/api/v1/records":          # API 1.2: other field names, every replicate
+                    reply = [{**r, "protein": r["uniprot_id"], "gene": r["gene_name"], "residue": r["residue"][0],
+                              "position": int(r["residue"][1:]), "ptm": "phospho", "time": r["time_value"], "value": r["log2fc"],
+                              "condition": r["condition_id"], "replicate": "1", "entity_kind": "ptm_site"} for r in reply]
             body = json.dumps(reply).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(body)
 

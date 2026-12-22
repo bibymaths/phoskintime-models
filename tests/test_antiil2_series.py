@@ -39,5 +39,5 @@ def test_pack_holds_the_antibody_series(tmp_path):
     p = pack.pack(CSV, tmp_path, NEW, "Fig. 1", "D-right", "IL-2 pulse Tregs + anti-IL-2", uniprot="P42229", gene="STAT5A",
                   ptm="pY694", doi="10.1126/scisignal.aeb3869", license_id="AAAS-exclusive")
     assert pd.read_csv(p / "curation" / "source_long.csv").neutralizing_antibody_added.tolist() == ["yes"] * 5
-    obs, ref = fetch.to_study(chronos.emulate_etl(p), 0.0, mapper=mapper, emulated=True)
+    obs, ref, ids = fetch.to_study(chronos.emulate_etl(p), 0.0, mapper=mapper, emulated=True)
     assert ref["times"] == [0.0, 0.25, 1.0, 2.0, 3.0] and ref["emulated"] is True

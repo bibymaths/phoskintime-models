@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 from . import licence as L
 from . import build as B
+from . import fetch as F
 from .fetch import SOURCE_REAL, is_emulated, read_sheets
 from .util import ROOT, sha256_file
 
@@ -24,7 +25,7 @@ PLACES = {"public": "models", "private": "private/models"}
 UNFITTED = {"public": "unfitted", "private": "private/unfitted"}
 # bundle schemas this kit registers: the study-folder record exists in what phoskintime writes from 1.2 on; a newer or
 # unknown version is refused, whatever the installed library accepts
-SCHEMAS = ("1.2", "1.3", "1.4", "1.5", "1.6")
+SCHEMAS = ("1.2", "1.3", "1.4", "1.5", "1.6", "1.7")
 STUDY_DIR = "provenance/study/folder"
 NO_NETWORK = "no network"
 
@@ -45,6 +46,9 @@ def _data_source(ref: dict) -> dict:
     else:
         kind = {"api": "real ChronosPTM (API)"}.get(ref.get("via"), "records file stated to be ChronosPTM output")
     return {"kind": kind, "source": ref.get("source"), "emulated": is_emulated(ref)}
+
+
+MISMATCHES = ("network_mismatch_allowed", "kinase_fallback_mismatch_allowed")      # phoskintime's bundle warnings
 
 
 class MismatchError(ValueError):
@@ -126,7 +130,7 @@ def _folder_files(folder: Path) -> dict[str, str]:
 
 def _same_table(have: pd.DataFrame, want: pd.DataFrame) -> str:
     """"" if the two sheets hold the same rows; else which rows differ. No values: they may be unpublished data."""
-    ids = [c for c in ("ptm_id", "protein", "condition", "replicate") if c in want.columns]
+    ids = [c for c in ("protein", "gene", "residue", "position", "ptm", "condition", "replicate") if c in want.columns]
     def rows(d):
         d = d.copy(); d.columns = [str(c) for c in d.columns]
         out = {}
@@ -162,11 +166,14 @@ def identity_mismatches(bundle: Path, man: dict, spec: dict, fetched, study_dir,
     used = read_sheets(study_dir / "data.xlsx")
     if sorted(used) != sorted(want):
         out.append(f"data.xlsx: sheets {sorted(used)}, spec + fetched folder give {sorted(want)}")
-    for name in ("phospho", "protein"):
+    for name in F.ID_FILES:
+        if sha256_file(study_dir / name) != sha256_file(Path(fetched) / name):
+            out.append(f"{name}: the study folder's is not the fetched folder's")
+    for name in ("phospho", "protein", "mrna"):
         if name in want and name in used and (diff := _same_table(used[name], want[name])):
             out.append(f"data.xlsx sheet {name}: {diff}")
     config = tomllib.loads((study_dir / "config.toml").read_text())
-    for table, values in B.settings(spec, prescribed).items():
+    for table, values in B.settings(spec, prescribed, B.measured_layers(sheets)).items():
         if wrong := sorted(k for k, v in values.items() if not isinstance(v, dict) and config.get(table, {}).get(k) != v):
             out.append(f"config.toml [{table}]: {', '.join(wrong)} differ from the spec")
     if mechanism_path and sha256_file(mechanism_path) != sha256_file(study_dir / "mechanism.toml"):
@@ -218,15 +225,23 @@ def provenance_labels(bundle: Path, man: dict) -> dict:
             "edges_left_out_of_the_network": net.get("edges_left_out"),
             "sites_without_kinase_edge": (net.get("unmatched") or {}).get("data_sites_without_kinase_edge"),
             "kinases_without_data": _dropped_kinases(md), "tfs_without_data": _tfs_without_data(md),
+            "latent_tfs": _latent_tfs(man), "declared_drive_sites": (md.get("inputs_report") or {}).get("declared_drive_sites"),
+            "start_values_clamped": md.get("start_clamped"), "kinopt_tfopt_networks": (md.get("study") or {}).get("tool_networks"),
             "zero_influence": {k: zero.get(k) for k in ("fixed_parameters", "sites_without_kinase_inflow") if zero.get(k)}}
+
+
+def _latent_tfs(man: dict) -> dict | None:
+    """TFs without data whose time course was fitted (V71): a curve of the model, never an observation. Names only."""
+    rec = man.get("latent_tfs")
+    return {"label": rec.get("label", "unobserved (latent)"), "tfs": sorted(rec.get("tfs") or {})} if rec else None
 
 
 def _dropped_kinases(md: dict) -> dict | None:
     """Ids and counts only: the card is published, and the list of lost edges is part of the network."""
     d = (md.get("regulators") or {}).get("kinases_without_data") or {}
-    if not d.get("kinases"):
+    if not (d.get("kinases") or d.get("kinases_sites_only")):
         return None
-    return {"kinases": d["kinases"], "n_edges_dropped": len(d.get("dropped_edges") or []),
+    return {"kinases": d.get("kinases") or [], "phosphosite_data_only_no_drive": d.get("kinases_sites_only") or [], "n_edges_dropped": len(d.get("dropped_edges") or []),
             "n_sites_without_any_kinase": len(d.get("sites_without_any_kinase") or [])}
 
 
@@ -337,9 +352,10 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         raise MismatchError("bundle, spec, study folder and fetched folder do not belong together; nothing registered:\n- "
                             + "\n- ".join(wrong))
     network = network_card(bundle, man)
-    if (mismatches := B.tool_network_mismatches(study_dir, spec)) and not allow_network_mismatch:
-        raise MismatchError(f"KinOpt/TFOpt input and study network differ: {B.mismatch_text(mismatches)}. Give "
-                            "--allow-network-mismatch to register it; the run card then says so")
+    allowed = [w["code"] for w in man.get("warnings", []) if w.get("code") in MISMATCHES]
+    if allowed and not allow_network_mismatch:
+        raise MismatchError(f"a KinOpt/TFOpt result was fitted on another network ({', '.join(allowed)}). Give "
+                            "--allow-network-mismatch to register the run; the run card then says so")
     if public:
         check_network_licence(network, L.load(run["study_key"], root), run["study_key"], edges_in_bundle(bundle))
         if found := local_paths(bundle):
@@ -385,8 +401,6 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
     }
     if status["unconverged"]:       # sorts before the lower-case keys: the card's first line
         card["WARNING"] = "budget exhausted, not converged: registered with --allow-unconverged; these values are not a fit"
-    if mismatches:
-        card["tool_network_mismatch"] = mismatches
     if drive_data:
         card["drive_data"] = {"study_key": measured_keys[0], "licence": _licence_card(drive_lic),
                               "data_source": _data_source(drive_data[1]), "data_ref": drive_data[1]}

@@ -47,17 +47,18 @@ def main(argv=None):
         else:
             ap.error("fetch needs --api, --records or --emulate")
         unit = meta.get("time_unit", "hours")
-        obs, ref = F.to_study(recs, meta["baseline_time"], mapper=weave.mapper(a.mapping, a.cache, a.offline), time_unit=unit, emulated=a.emulate)
+        obs, ref, ids = F.to_study(recs, meta["baseline_time"], mapper=weave.mapper(a.mapping, a.cache, a.offline), time_unit=unit, emulated=a.emulate)
         conditions = study.get("conditions") if a.api else chronos.options_of(meta)["conditions"]
         ref.update({"doi": meta.get("doi"), "data_origin": meta.get("data_origin"), "author_year": meta.get("author_year"), "study_id": study.get("id"), "study_name": study.get("name"), "api_url": a.api,
                     "api_version": study.get("api_version"), "api_mode": study.get("api_mode"), "impute": study.get("impute") if a.api else meta.get("impute", True),
                     "ptmweave_version": weave.version(), "via": "emulated ETL (offline)" if a.emulate else ("records file" if a.records else "api")})
         out = Path(a.out)
-        F.write_fetched(out, obs, ref, F.conditions_table(conditions))
+        F.write_fetched(out, obs, ref, ids, F.conditions_table(conditions))
         if (errors := F.errors_table(recs, unit)) is not None:
             errors.to_csv(out / "errors.csv", index=False)
         (out / "data_ref.json").write_text(json.dumps(ref, indent=2) + "\n")
-        print(f"{out}: {ref['n_sites']} sites; left out: {ref['n_unmapped_records']} records of unmapped sites, {ref['n_imputed_left_out']} imputed")
+        print(f"{out}: {ref['layers']} entities per layer; {ref['n_unmapped_records']} records without a canonical id "
+              f"{ref['unmapped_by_status'] or ''} (in ids.csv, left out of the fit); {ref['n_imputed_left_out']} imputed values left out")
         return 0
     if a.cmd == "build":
         spec = B.load_run(a.spec)

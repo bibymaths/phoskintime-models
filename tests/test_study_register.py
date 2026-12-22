@@ -105,12 +105,12 @@ def test_names_rows_and_prints_no_values(reg):
         mp.setattr(S, "write_study", study)
         with pytest.raises(register.MismatchError) as e:
             reg.go(recs=fetched)
-    assert S.SITE_ID in str(e.value) and "0.731" not in str(e.value)
+    assert "P42229 STAT5A Y 694" in str(e.value) and "0.731" not in str(e.value)
 
 
 # --- what the bundle must be ---
 
-@pytest.mark.parametrize("schema", ["1.0", "1.1", "1.7", "2.0", None])
+@pytest.mark.parametrize("schema", ["1.0", "1.1", "1.8", "2.0", None])
 def test_unknown_bundle_schema_is_refused(reg, schema):
     reg.refused(ValueError, "bundle schema", bundle_args={"schema": schema})
 
@@ -224,7 +224,7 @@ def test_edges_left_in_a_by_reference_bundle_block_public(reg, name, body):
 def test_card_lists_kinases_left_out_without_listing_their_edges(reg):
     regulators = {"kinases_without_data": {"kinases": ["K9"], "dropped_edges": [["P1", "Y_1", "K9"]], "sites_without_any_kinase": []}}
     d = _card(reg.go(bundle_args={"metadata": {"regulators": regulators}}))
-    assert d["labels"]["kinases_without_data"] == {"kinases": ["K9"], "n_edges_dropped": 1, "n_sites_without_any_kinase": 0}
+    assert d["labels"]["kinases_without_data"] == {"kinases": ["K9"], "phosphosite_data_only_no_drive": [], "n_edges_dropped": 1, "n_sites_without_any_kinase": 0}
     assert "Y_1" not in json.dumps(d)
 
 

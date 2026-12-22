@@ -33,6 +33,18 @@ def study():
     return _study
 
 
+def study_mapping():
+    """`phoskintime.study.mapping`: how `study map` names entities and which statuses it accepts."""
+    from phoskintime.study import mapping
+    return mapping
+
+
+def study_ids():
+    """`phoskintime.study.ids`: the canonical ids and PTM names."""
+    from phoskintime.study import ids
+    return ids
+
+
 def has_study() -> bool:
     try:
         study()

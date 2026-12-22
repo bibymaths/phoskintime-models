@@ -58,7 +58,7 @@ def smoke_study(lib, folder: Path) -> None:
     for name, column in (("edges", "source_id"), ("nodes", "id")):      # without the second kinase, which has no data
         table = pd.read_csv(folder / "network" / f"{name}.csv")
         table.replace("K00003", tf).query(f"{column} != 'K00002'").to_csv(folder / "network" / f"{name}.csv", index=False)
-    times = {"0": 1.0, "5": 2.0, "30": 1.5, "60": 1.2}                    # invented fold changes
+    times = {"0": 1.0, "2": 2.0, "10": 2.4, "30": 1.5, "60": 1.2}         # invented fold changes
     rows = {"mrna": [{"protein": ACC}], "protein": [{"protein": x} for x in (ACC, kinase, tf)],
             "phospho": [{"protein": ACC, "residue": "Y", "position": 10, "ptm": "phospho"}]}
     meta = pd.DataFrame([{"sheet": s, "time_unit": "min", "value_type": "linear_fc"} for s in rows])
@@ -90,12 +90,12 @@ def build_demo(work: Path) -> tuple[Path, Path]:
                   uniprot=ACC, gene=GENE, ptm="pY10", doi="10.0000/synthetic", value_type="intensity")
     meta = json.loads((p / "metadata.json").read_text())
     mapping = pd.DataFrame({"uniprot": [ACC], "gene": [GENE]})
-    obs, ref = fetch.to_study(chronos.emulate_etl(p), meta["baseline_time"], mapper=weave.mapper(mapping, offline=True),
+    obs, ref, ids = fetch.to_study(chronos.emulate_etl(p), meta["baseline_time"], mapper=weave.mapper(mapping, offline=True),
                               time_unit=meta["time_unit"], emulated=True)
     ref.update({"doi": meta["doi"], "data_origin": meta["data_origin"], "author_year": KEY, "study_id": None,
                 "study_name": None, "api_url": None, "via": "emulated ETL (offline)"})
     fetched = root / "private" / "fetched"
-    fetch.write_fetched(fetched, obs, ref)
+    fetch.write_fetched(fetched, obs, ref, ids)
     (fetched / "data_ref.json").write_text(json.dumps(ref, indent=2) + "\n")
     spec_path = root / "runs" / "study_demo_v1.toml"
     study = build.build_study(build.load_run(spec_path), fetched, root / "work" / "study_demo_v1", spec_path=spec_path, root=root)

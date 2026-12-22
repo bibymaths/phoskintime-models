@@ -7,7 +7,6 @@ from tests import studykit as S
 
 GRID = [0, 5, 10, 15, 30, 60, 120, 180]
 DATA_MIN = [0.0, 15.0, 60.0, 120.0, 180.0]
-needs_study = pytest.mark.skipif(not pkt.has_study(), reason="needs a phoskintime with phoskintime.study")
 
 
 def _tables(tmp_path, s, recs=None, drive=None):
@@ -16,14 +15,14 @@ def _tables(tmp_path, s, recs=None, drive=None):
 
 
 def _rows(tables):
-    p = tables["protein"].set_index("protein")
+    p = tables["protein"].set_index("protein").drop(columns="ptm_id")
     return {i: p.loc[i].dropna().to_dict() for i in p.index.unique()}
 
 
 def test_drive_gets_extra_times_and_data_rows_stay_blank(tmp_path):
     tables, prescribed = _tables(tmp_path, S.spec(prescribed={"drive": {"kind": "exp_decay", "k_per_min": 0.05, "grid_min": GRID, "note": "x"}}))
-    p = tables["protein"].set_index("protein")
-    assert prescribed == ["K00001", "P42229"] and [float(c) for c in p.columns] == GRID
+    p = tables["protein"].set_index("protein").drop(columns="ptm_id")
+    assert prescribed == ["K00001", "P42229"] and [float(c) for c in p.columns] == GRID and tables["protein"].ptm_id.tolist() == tables["protein"].protein.tolist()
     assert p.loc["K00001"].to_numpy(float) == pytest.approx(np.exp(-0.05 * np.array(GRID)))     # no blank: it would read as 1
     pool = p.loc["P42229"].to_numpy(float); measured = np.isin(GRID, DATA_MIN)
     assert pool[measured].tolist() == [1.0] * 5 and np.isnan(pool[~measured]).all()
@@ -188,12 +187,11 @@ def test_the_example_network_is_a_valid_ptmweave_network(tmp_path):
     assert main(["check", str(tmp_path / "network")]) in (0, None)
 
 
-@needs_study
 def test_a_blank_drive_value_fails_study_check(tmp_path):
     """phoskintime up to 0.7.1 read it as 1 and said the inputs were valid (docs/GAPS.md P-3)."""
     study_dir, _ = S.example.build_demo(tmp_path)
     sheets = pd.read_excel(study_dir / "data.xlsx", sheet_name=None)
-    p = sheets["protein"]; p.loc[p.protein == "K00001", p.columns[3]] = np.nan
+    p = sheets["protein"]; p.loc[p.protein == "K00001", "15"] = np.nan
     with pd.ExcelWriter(study_dir / "data.xlsx") as xw:
         for name, table in sheets.items():
             table.to_excel(xw, sheet_name=name, index=False)
@@ -201,13 +199,11 @@ def test_a_blank_drive_value_fails_study_check(tmp_path):
     assert report["ok"] is False and "kinase_value_missing" in str(report["validation"]["errors"])
 
 
-@needs_study
 def test_the_example_shows_the_kinase_phoskintime_leaves_out(tmp_path, capsys):
     S.example.build_demo(tmp_path)
     assert "left out by phoskintime (1): K00002" in capsys.readouterr().out
 
 
-@needs_study
 def test_the_invented_example_builds_and_passes_study_check(tmp_path):
     study, fetched = S.example.build_demo(tmp_path)
     assert {"config.toml", "data.xlsx", "mechanism.toml", "network"} <= {p.name for p in study.iterdir()}
@@ -216,12 +212,12 @@ def test_the_invented_example_builds_and_passes_study_check(tmp_path):
     assert all(str(tmp_path) not in (study / f).read_text() for f in ("README.md", "config.toml", "mechanism.toml"))
 
 
-@needs_study
 def test_the_built_example_has_no_unexpected_study_check_warning(tmp_path):
     """The template of `study init`, filled by the kit, passes `study check`."""
     study_dir, _ = S.example.build_demo(tmp_path)
     report = pkt.study().check(study_dir)
-    # without KinOpt/TFOpt workbooks, and with a kinase that has no data, phoskintime warns (docs/GAPS.md P-15)
-    expected = ("kinopt:", "tfopt:", "edge_without_alpha", "alpha_row_sum", "network_entity_without_data")
+    # without KinOpt/TFOpt workbooks, and with a kinase that has no data, phoskintime warns (docs/GAPS.md P-15); its default
+    # start of the dephosphorylation rate is outside the bounds this sampling allows, which it says too
+    expected = ("start_values_clamped", "kinopt:", "tfopt:", "edge_without_alpha", "alpha_row_sum", "network_entity_without_data")
     other = [w for w in report["validation"]["warnings"] if not w.startswith(expected)]
     assert report["ok"] and not other, other

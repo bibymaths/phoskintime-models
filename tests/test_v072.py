@@ -1,12 +1,11 @@
 """What phoskintime 0.7.2 added: per-series sd, KinOpt/TFOpt inputs, the reports on the run card, priors, the study smoke
 test and the old builder. Invented numbers throughout."""
-import inspect, json, shutil, subprocess, sys, zipfile
+import inspect, json, math, shutil, subprocess, sys, zipfile
 import pandas as pd, pytest
-from pktmodels import build, cli, fetch, legacy, pkt, register
+from pktmodels import build, chronos, cli, fetch, legacy, pkt, register
 from pktmodels.util import ROOT
 from tests import studykit as S
 
-needs_study = pytest.mark.skipif(not pkt.has_study(), reason="needs a phoskintime with phoskintime.study")
 needs_071 = pytest.mark.skipif(pkt.has_study(), reason="the old builder runs with phoskintime 0.7.1 only")
 
 
@@ -21,53 +20,29 @@ def _card(path):
 
 def test_sd_is_one_per_series_from_chronosptm_sigma(tmp_path):
     recs = [{**r, "sigma": s} for r, s in zip(S.records(), (0.1, 0.2, 0.2, 0.1))]
-    obs, ref = fetch.to_study(recs, 0.0, mapper=S.mapper)
+    obs, ref, ids = fetch.to_study(recs, 0.0, mapper=S.mapper)
     assert list(obs.sd.round(6).unique()) == [round((0.025) ** 0.5, 6)] and "root mean square" in ref["errors"]["sd"]
-    assert fetch.sheet(obs).columns.tolist()[len(fetch.ID_COLUMNS)] == "sd"
+    assert fetch.sheet(obs).columns.tolist()[len(fetch.ENTITY)] == "sd"
 
 
 def test_no_sd_is_written_when_a_value_lacks_an_error():
     recs = [{**r, "sigma": s} for r, s in zip(S.records(), (0.1, None, 0.2, 0.1))]
-    obs, ref = fetch.to_study(recs, 0.0, mapper=S.mapper)
+    obs, ref, ids = fetch.to_study(recs, 0.0, mapper=S.mapper)
     assert "sd" not in obs and ref["errors"]["sd"] is None
 
 
 # --- KinOpt and TFOpt results ---
-
-def _tool(path, edges_sha=None):
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("run.kinopt/manifest.json", json.dumps({"network": {"edges_sha256": edges_sha}} if edges_sha else {}))
-
-
-def _folder(tmp_path, edges_sha=None, name="a.kinopt.zip"):
-    S.example.write_network(tmp_path / "network")
-    (tmp_path / "tools").mkdir()
-    _tool(tmp_path / "tools" / name, edges_sha)
-    return {"tools": {"kinopt": f"results/{name}"}}
-
-
-@pytest.mark.parametrize("sha, said", [(None, "not recorded"), ("0" * 64, "0" * 64)])
-def test_a_tool_result_of_another_or_unknown_network_is_a_mismatch(tmp_path, sha, said):
-    found = build.tool_network_mismatches(tmp_path, _folder(tmp_path, sha))
-    assert [(m["tool"], m["network_of_the_tool_run"]) for m in found] == [("kinopt", said)]
-
-
-def test_a_tool_bundle_that_records_the_study_network_matches(tmp_path):
-    S.example.write_network(tmp_path / "other")
-    s = _folder(tmp_path, build.network_sha256_of(tmp_path / "other" / "edges.csv"))
-    assert build.tool_network_mismatches(tmp_path, s) == []
-
 
 def test_unknown_tool_keys_are_refused():
     with pytest.raises(ValueError, match="unknown key"):
         build.tool_inputs({"tools": {"kinopt_results": "x"}})
 
 
-def test_register_refuses_a_mismatched_tool_input_unless_allowed(reg, monkeypatch):
-    found = [{"tool": "kinopt", "file": "r.xlsx", "network_of_the_tool_run": "not recorded", "network_of_the_study": "ab"}]
-    monkeypatch.setattr(build, "tool_network_mismatches", lambda folder, spec: found)
-    reg.refused(register.MismatchError, "allow-network-mismatch")
-    assert _card(reg.go(allow_network_mismatch=True))["tool_network_mismatch"] == found
+@pytest.mark.parametrize("code", register.MISMATCHES)
+def test_register_refuses_a_tool_result_of_another_network_unless_allowed(reg, code):
+    args = {"bundle_args": {"warnings": [code]}}
+    reg.refused(register.MismatchError, "allow-network-mismatch", **args)
+    assert code in [w["code"] for w in _card(reg.go(allow_network_mismatch=True, **args))["bundle"]["warnings"]]
 
 
 @pytest.mark.parametrize("name", ["provenance/study/folder/tools/a.kinopt.zip", "provenance/inputs/03_tfopt.xlsx"])
@@ -95,19 +70,17 @@ def test_card_says_whether_r0_was_fitted(reg, tmp_path):
 
 # --- with the library ---
 
-@needs_study
 @pytest.mark.parametrize("observation_model", sorted(build.PRIORS))
-def test_the_priors_the_kit_selects_pass_the_mass_check_in_a_run(tmp_path, observation_model):
-    """The kit writes no prior of its own; phoskintime checks each prior's mass when it builds the problem."""
+def test_the_priors_the_kit_selects_pass_the_mass_check(tmp_path, observation_model):
+    """The kit writes no prior of its own; `study check`, which build runs, builds the problem and checks each prior's mass."""
     S.example.build_demo(tmp_path)
     root = tmp_path / "registry"
     spec = build.load_run(root / "runs" / "study_demo_v1.toml")
     spec["fit"] = {**spec["fit"], "observation_model": observation_model}
     out = build.build_study(spec, root / "private" / "fetched", root / "work" / "p", root=root)
-    assert pkt.study().run(out, root / "work" / "runs" / "p")
+    assert (out / build.PRIORS[observation_model]).is_file()
 
 
-@needs_study
 def test_noise_data_is_refused_while_prescribed_rows_have_no_sd(tmp_path):
     """The kit does not invent an sd for a prescribed input (docs/GAPS.md P-18). Change this when phoskintime skips them."""
     root = S.example.make_registry(tmp_path / "registry")
@@ -119,7 +92,6 @@ def test_noise_data_is_refused_while_prescribed_rows_have_no_sd(tmp_path):
         build.build_study(spec, fetched, root / "work" / "n", root=root)
 
 
-@needs_study
 def test_study_init_map_check_gives_no_warning():
     done = subprocess.run([sys.executable, str(ROOT / "tools" / "study_smoke.py")], capture_output=True, text=True)
     assert done.returncode == 0 and "no errors, no warnings" in done.stdout, done.stdout[-2000:] + done.stderr[-2000:]
@@ -135,13 +107,11 @@ def test_the_legacy_builder_writes_a_project_phoskintime_071_accepts(tmp_path):
     assert pkt.api().validate_inputs(config).ok
 
 
-@needs_study
 def test_the_legacy_builder_refuses_a_newer_phoskintime(tmp_path):
     with pytest.raises(RuntimeError, match="0.7.1"):
         legacy.build_project({}, tmp_path, tmp_path / "p")
 
 
-@needs_study
 def test_tool_workbooks_named_in_the_run_spec_reach_the_run_and_its_bundle(tmp_path):
     root = S.example.make_registry(tmp_path / "registry")
     S.example.build_demo(tmp_path / "other")
@@ -154,9 +124,7 @@ def test_tool_workbooks_named_in_the_run_spec_reach_the_run_and_its_bundle(tmp_p
     spec = build.load_run(root / "runs" / "study_demo_v1.toml")
     spec["tools"] = {"kinopt": "results/kinopt_results.xlsx"}
     fetched = tmp_path / "other" / "registry" / "private" / "fetched"
-    with pytest.raises(ValueError, match="allow-network-mismatch"):
-        build.build_study(spec, fetched, root / "work" / "no", root=root)
-    out = build.build_study(spec, fetched, root / "work" / "t", root=root, allow_network_mismatch=True)
+    out = build.build_study(spec, fetched, root / "work" / "t", root=root)
     bundle = next(pkt.study().run(out, root / "work" / "runs" / "study_demo_v1").glob("*.zip"))
     assert "provenance/study/folder/tools/kinopt_results.xlsx" in register.edges_in_bundle(bundle)
 
@@ -172,3 +140,66 @@ def test_the_build_command_passes_its_arguments_to_build_study(tmp_path, monkeyp
     monkeypatch.setattr(build, "build_study", record)
     spec = ROOT / "examples" / "study_demo" / "spec.toml"
     assert cli.main(["build", str(spec), "fetched", "--out", str(tmp_path), *flags]) == 0 and calls == [seen]
+
+
+# --- ChronosPTM's /records (API 1.2) ---
+
+def _served(entity, protein, times, values, *, site=None, replicate="1", baseline=0.0, value_type="log2_fc", sigma=0.1):
+    residue, position = site or (None, None)
+    return [{"study_id": 7, "study_key": S.KEY, "site_id": None, "id_status": "ok", "entity_kind": entity, "protein": protein,
+             "gene": "STAT5A", "accession": protein, "residue": residue, "position": position, "ptm": "phospho" if site else None,
+             "condition": None, "replicate": replicate, "time": t, "time_unit": "hours", "value": v, "value_type": value_type,
+             "baseline_time": baseline, "sigma": sigma, "error": None, "error_type": None, "n": None, "is_imputed": False}
+            for t, v in zip(times, values)]
+
+
+@pytest.fixture
+def layered(monkeypatch):
+    recs = [*_served("ptm_site", "P42229", [0, 1, 3], [0.1, 2.0, 1.0], site=("Y", 694)),
+            *_served("ptm_site", "P42229", [1, 3], [2.2, 1.1], site=("Y", 694), replicate="2"),
+            *_served("protein", "P42229", [1, 3], [0.2, 0.3]), *_served("transcript", "P42229", [1, 3], [0.5, 0.6])]
+    monkeypatch.setattr(chronos, "_get", lambda *a, **k: recs)
+    return chronos.fetch_records("http://x", S.KEY)
+
+
+def test_records_give_one_sheet_per_layer_and_every_replicate(layered, tmp_path):
+    obs, ref, ids = fetch.to_study(layered, 0.0, mapper=S.mapper)
+    assert ref["layers"] == {"mrna": 1, "phospho": 1, "protein": 1} and ref["replicates"] == ["1", "2"]
+    # replicate 1 has its own value at the baseline time (against the median): kept; the other series get their 0
+    base = obs[(obs.time == 0) & (obs.layer == "phospho")].set_index("replicate").value
+    assert base.to_dict() == {"1": 0.1, "2": 0.0} and ref["n_baseline_added"] == 3
+    fetch.write_fetched(tmp_path, obs, ref, ids)
+    sheets = fetch.read_sheets(tmp_path / "data.xlsx")
+    assert sheets["meta"].sheet.tolist() == ["phospho", "protein", "mrna"] and len(sheets["phospho"]) == 2
+    assert not any(str(c).startswith("x") for s in sheets.values() for c in s.columns)
+
+
+def test_ratios_get_no_invented_baseline():
+    recs = S.records(value_type="log2_ratio", baseline_time=None)
+    obs, ref, _ = fetch.to_study(recs, 0.0, mapper=S.mapper)
+    assert ref["n_baseline_added"] == 0 and 0.0 not in set(obs.time)
+
+
+def test_a_measured_protein_enters_the_fit_beside_a_prescribed_drive(layered, tmp_path):
+    fetched = tmp_path / "f"; obs, ref, ids = fetch.to_study(layered, 0.0, mapper=S.mapper)
+    fetch.write_fetched(fetched, obs, {**ref, "author_year": S.KEY}, ids)
+    (fetched / "data_ref.json").write_text(json.dumps({**ref, "author_year": S.KEY}))
+    sheets, ref = build.fetched_data(fetched)
+    tables, prescribed = build.study_tables(S.spec(), sheets, ref)
+    nm = build.settings(S.spec(), prescribed, build.measured_layers(sheets))["networkmodel"]
+    assert prescribed == ["K00001"] and (nm["lambda_protein"], nm["lambda_rna"], nm["prescribed"]) == (1.0, 1.0, "protein:K00001")
+    p = tables["protein"].set_index("protein")          # one sheet, one unit: hours and log2, as fetched
+    assert p.loc["K00001", "1"] == pytest.approx(-0.02 * 60 / math.log(2)) and p.loc["P42229", "1"] == 0.2
+
+
+def test_two_names_for_one_id_are_refused():
+    recs = S.records() + S.records(gene="OTHER")
+    with pytest.raises(ValueError, match="reach one id"):
+        fetch.to_study(recs, 0.0, mapper=S.mapper)
+
+
+def test_study_map_on_the_built_folder_gives_the_fetched_ids(tmp_path):
+    folder, fetched = S.example.build_demo(tmp_path)
+    table = tmp_path / "mapping.csv"; pd.DataFrame({"uniprot": [S.example.ACC], "gene": [S.example.GENE]}).to_csv(table, index=False)
+    pkt.study().map_ids(folder, mapping_table=str(table), offline=True)
+    assert all((folder / n).read_bytes() == (fetched / n).read_bytes() for n in fetch.ID_FILES)

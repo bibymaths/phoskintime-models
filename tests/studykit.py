@@ -24,12 +24,15 @@ SPEC = {"run": {"id": "r1", "study_key": KEY, "kinase": "K00001"}, "model": {"me
 
 
 def mapper(table):
-    """Stands in for ptmweave.map: every row maps, except an accession that starts with BAD."""
+    """Stands in for `ptmweave map`: every row maps, except an accession that starts with BAD or has a number (-1)."""
     out = []
-    for r in table.to_dict("records"):
-        bad = str(r["uniprot"]).startswith("BAD")
-        out.append({"id": None if bad else f"{r['uniprot']}-{r['residue']}-{r['position']}-phospho",
-                    "status": "unknown" if bad else "ok", "reason": "not in the table" if bad else ""})
+    for i, r in enumerate(table.to_dict("records"), 1):
+        acc = r["protein"]
+        status = "unknown" if acc.startswith("BAD") else "isoform" if "-" in acc else "ok"
+        site = f"-{r['residue']}-{r['position']}-{r['ptm']}" if r["residue"] else ""
+        out.append({"input_row": i, "input": f"{acc} {r['residue']}{r['position']} {r['ptm']}".strip(),
+                    "id": f"{acc}{site}" if status == "ok" else "", "status": status,
+                    "reason": {"ok": "", "unknown": "not in the table", "isoform": "a numbered isoform"}[status]})
     return pd.DataFrame(out)
 
 
@@ -42,10 +45,10 @@ def records(values=VALUES, times=TIMES, *, acc="P42229", gene="STAT5A", residue=
 
 def write_fetched(folder, recs=None, *, ref=None, key=KEY, unit="hours", conditions=None):
     """A fetched folder, as `pkt-models fetch` writes it. `ref` overrides data_ref keys."""
-    obs, data_ref = fetch.to_study(recs or records(unit=unit), 0.0, mapper=mapper, time_unit=unit)
+    obs, data_ref, ids = fetch.to_study(recs or records(unit=unit), 0.0, mapper=mapper, time_unit=unit)
     data_ref.update({"doi": "10.0000/synthetic", "data_origin": "invented", "author_year": key, "via": "api", **(ref or {})})
     folder = Path(folder)
-    fetch.write_fetched(folder, obs, data_ref, fetch.conditions_table(conditions))
+    fetch.write_fetched(folder, obs, data_ref, ids, fetch.conditions_table(conditions))
     (folder / "data_ref.json").write_text(json.dumps({k: v for k, v in data_ref.items() if v is not ...}))
     return folder
 
@@ -65,7 +68,9 @@ def write_study(folder, s, fetched, drive=None, network=True):
     with pd.ExcelWriter(folder / "data.xlsx") as xw:
         for name, table in tables.items():
             table.to_excel(xw, sheet_name=name, index=False)
-    (folder / "config.toml").write_text(tomlkit.dumps({"study": {"name": s["run"]["id"]}, **build.settings(s, prescribed)}))
+    (folder / "config.toml").write_text(tomlkit.dumps({"study": {"name": s["run"]["id"]}, **build.settings(s, prescribed, build.measured_layers(sheets))}))
+    for name in fetch.ID_FILES:
+        shutil.copy(Path(fetched) / name, folder / name)
     shutil.copy(MECH, folder / "mechanism.toml")
     if network:
         example.write_network(folder / "network", acc="P42229")

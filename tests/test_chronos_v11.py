@@ -106,13 +106,13 @@ def test_a_pack_keeps_a_gap_and_the_kit_invents_no_value_for_it(tmp_path):
     data[col] = float("nan"); data.to_csv(p / "data.csv", index=False)
     recs = chronos.emulate_etl(p)
     assert len(recs) == 3 and not any(r["is_imputed"] for r in recs)              # no value at that time, none invented
-    _, ref = _to_study(recs, meta["baseline_time"])
+    _, ref, _ = _to_study(recs, meta["baseline_time"])
     assert ref["times"] == [0.0, 0.25, 2.0, 3.0] and ref["n_imputed_left_out"] == 0      # the 1 h time is not in the series
 
 
 def test_a_gap_at_one_of_two_sites_stays_blank_and_is_counted():
     recs = _records("hours") + [{**_records("hours")[0], "residue": "S2"}]        # S2 has no value at 1 h
-    obs, ref = _to_study(recs)
+    obs, ref, ids = _to_study(recs)
     assert ref["n_blank_cells"] == 1 and fetch.sheet(obs).set_index("position").loc[2, "1"] != fetch.sheet(obs).set_index("position").loc[2, "1"]
 
 
@@ -165,7 +165,7 @@ def _records(unit, times=(0.5, 1.0), baseline=0.0):
 @pytest.mark.parametrize("unit, study_unit, times", [("seconds", "s", [0.0, 0.5, 1.0]), ("minutes", "min", [0.0, 0.5, 1.0]),
                                                      ("hours", "h", [0.0, 0.5, 1.0]), ("days", "h", [0.0, 12.0, 24.0])])
 def test_every_chronosptm_time_unit_has_a_study_unit(unit, study_unit, times):
-    obs, ref = _to_study(_records(unit), time_unit=unit)
+    obs, ref, ids = _to_study(_records(unit), time_unit=unit)
     assert ref["times"] == times and ref["time_unit"] == unit and ref["study_time_unit"] == study_unit and obs.value.tolist() == [0.0, 1.0, 1.0]
 
 

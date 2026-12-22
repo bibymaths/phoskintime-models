@@ -13,5 +13,5 @@ def test_vujanac_series_packs_and_roundtrips(tmp_path):
                   gene="STAT5A", ptm="pY694", doi="10.1126/scisignal.aeb3869", license_id="AAAS-exclusive")
     meta = json.loads((p / "metadata.json").read_text())
     assert meta["license"] == "AAAS-exclusive" and meta["redistribute"] is False
-    obs, ref = fetch.to_study(chronos.emulate_etl(p), meta["baseline_time"], mapper=mapper)
+    obs, ref, ids = fetch.to_study(chronos.emulate_etl(p), meta["baseline_time"], mapper=mapper)
     assert obs.ptm_id.iloc[0].endswith("-Y-694-phospho") and ref["times"] == [0.0, 0.25, 1.0, 2.0, 3.0]
