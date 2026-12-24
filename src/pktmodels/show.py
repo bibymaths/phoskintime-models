@@ -116,6 +116,8 @@ class Shower:
         self._failed: set[str] = set()
         self._where: list[str] = []
         self._opened = False                     # VS Code's tab opened (or said why not) in this run
+        self._pg = self._server = None
+        self._url, self._page_off = "", False
 
     def __call__(self, kind: str, name: str, obj, targets=None) -> None:
         targets = self.targets if targets is None else tuple(targets)
@@ -173,6 +175,36 @@ class Shower:
             self._where.append("PyCharm's Plots pane")
         if not self._where:
             self._where.append(str(file))
+
+    def _page_target(self):
+        if self._pg is None and not self._page_off:
+            from pktmodels import page
+            self._pg = page.Page(self.run.folder / "page")
+            self._server = page.Server(self._pg)
+            try:
+                self._url = self._server.start()
+            except Exception as e:
+                self._pg, self._server, self._page_off = None, None, True
+                raise RuntimeError(f"off ({e})") from e
+            print(f"results page: {self._url}", flush=True)
+        return self._pg
+
+    def _page(self, kind, name, obj, cap):
+        """Add the result to the live page (`page.py`), served while the script runs."""
+        pg = self._page_target()
+        if pg is None:
+            return
+        if kind == "figure":
+            pg.add_figure(self.n, name, cap, obj)
+            self._where.append(f"results page {self._url}")
+        else:
+            pg.add_table(self.n, name, cap, obj)
+
+    def close(self) -> None:
+        """Stop the page's server (it also stops with the script)."""
+        if self._server is not None:
+            self._server.stop()
+            self._server = None
 
     def _terminal(self, kind, name, obj, cap):
         from rich.console import Console
