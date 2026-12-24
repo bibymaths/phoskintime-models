@@ -9,6 +9,7 @@ writes says "stand-in". `install()` puts them in place (`pktmodels.tools.use`); 
 from __future__ import annotations
 
 import json
+import importlib.util
 import types
 from collections import namedtuple
 from dataclasses import dataclass
@@ -75,9 +76,26 @@ def convert(file, out, design=None):
     return Converted(Path(out), {}, ["stand-in convert: values log2-transformed"], _design(design) if design else None)
 
 
+def _readable(input, out_dir):  # noqa: A002
+    """An instrument file goes through the stand-in convert first, as ptmcurve reads one itself."""
+    head = pd.read_csv(input, sep=None, engine="python", nrows=0)
+    if "site_id" in head.columns:
+        return Path(input)
+    tmp = Path(out_dir) / ".standin_canonical.csv"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    raw = pd.read_csv(input, sep="\t", dtype=str)
+    samples = [c[len("Intensity "):] for c in raw.columns if c.startswith("Intensity ")]
+    rows = [{"site_id": f"{r['Proteins']}_{r['Amino acid']}{r['Positions within proteins']}", "protein": r["Proteins"],
+             "gene": r.get("Gene names", ""), "residue": r["Amino acid"], "position": r["Positions within proteins"],
+             "sample": smp, "value": np.log2(float(r[f"Intensity {smp}"])), "ptm": "phospho"}
+            for r in raw.to_dict("records") for smp in samples]
+    pd.DataFrame(rows).to_csv(tmp, index=False)
+    return tmp
+
+
 def entities(input, out, entity_kind="ptm_site"):  # noqa: A002 - ptmcurve's name
     _record("ptmcurve", "entities", input, out)
-    t = pd.read_csv(input, dtype=str)
+    t = pd.read_csv(_readable(input, Path(out).parent), dtype=str)
     if "protein" not in t:          # a long table keyed by canonical ids
         parts = t["site_id"].str.split("-", expand=True)
         t = t.assign(protein=parts[0], residue=parts[1], position=parts[2], ptm=parts[3])
@@ -89,7 +107,7 @@ def smooth(input, out, value_type=None, time_unit=None, id_map=None, *, design=N
     """Invented curves: the per-time mean of the observations, sd 0.1, velocity their differences."""
     _record("ptmcurve", "smooth", input, out, value_type=value_type, time_unit=time_unit, id_map=id_map,
             design=design, **options)
-    obs = pd.read_csv(input, dtype={"site_id": str, "condition": str, "replicate": str})
+    obs = pd.read_csv(_readable(input, Path(out).parent), dtype={"site_id": str, "condition": str, "replicate": str})
     if "sample" in obs:
         d = pd.DataFrame(_design(design)["samples"])
         obs = obs.drop(columns=[c for c in ("condition", "replicate", "time") if c in obs]).merge(d, on="sample")
@@ -185,7 +203,9 @@ def _ptmweave():
                   "evidence_class": "predicted" if sources and "kinase_library" in sources else "curated",
                   "source_db": "stand-in", "db_version": "0", "reference": "", "licence": "CC0-1.0"}
                  for s, d, k in EDGES if s in ids and d in ids]
-        manifest = {"format": pw.FORMAT, **STAND_IN, "sources": {"stand-in": {"licence": "CC0-1.0"}},
+        manifest = {"format": pw.FORMAT, **STAND_IN, "sources": {"stand-in": {"title": "stand-in", "status": "on", "version": "0", "licence": "CC0-1.0",
+                                                         "licence_url": "", "non_commercial": False, "redistribution": "yes",
+                                                         "files": [], "score_kind": "none", "score_range": None}},
                     "licences": {"licences": ["CC0-1.0"], "non_commercial": False}, "unmapped": [],
                     "filters": {"after_build": []}}
         return Network(pd.DataFrame(nodes), pd.DataFrame(edges), manifest)
@@ -324,7 +344,8 @@ class Model:
         self.run_dir = _newest(self.root / "results")
 
     def fit(self, *, likelihood=None, posterior=None, priors=None, extra_args=(), output_dir=None, log=None):
-        _record("phoskintime", "fit", self.root, likelihood=likelihood, posterior=posterior, priors=priors)
+        _record("phoskintime", "fit", self.root, likelihood=likelihood, posterior=posterior, priors=priors,
+                **({"extra_args": list(extra_args)} if extra_args else {}))
         n = len([p for p in (self.root / "results").glob("run_*") if p.is_dir()]) if (self.root / "results").is_dir() else 0
         run = self.root / "results" / f"run_{n + 1:03d}"
         run.mkdir(parents=True)
@@ -708,9 +729,16 @@ def _ptmweave2():
     import ptmweave as pw
     standin_build = _ptmweave().build
 
+    import importlib
+    pw_build = importlib.import_module("ptmweave.build")       # the module (ptmweave.build is also the function)
+
     def build(entities, sources=None, **options):
         n = standin_build(entities, sources, **options)
-        return pw.Network(n.nodes, n.edges, n.manifest)
+        edges = pd.DataFrame(n.edges)
+        manifest = {**n.manifest, "input": pw_build._read_entities(entities)[1], "counts": {},      # as a real build
+                    "licences": {"licences": ["stand-in: CC0-1.0"], "non_commercial": False,             # writes them
+                                 "no_redistribution": False, "notes": []}}
+        return pw.Network(n.nodes, edges, manifest)
 
     return types.SimpleNamespace(build=build, read=pw.read, check=pw.check, Network=pw.Network,
                                  connectors=pw.connectors, __version__=f"{pw.__version__} (build: stand-in)")
@@ -773,9 +801,21 @@ tfopt2 = types.SimpleNamespace(TFOpt=TFOpt2, __version__="stand-in")
 phoskintime_ude2 = types.SimpleNamespace(UDE=UDE2, Result=Result2, __version__="stand-in")
 
 
-def install():          # noqa: F811 - round 2 replaces round 1's: the same classes with the round-2 names
+#: what `run_my_study.py --real` still stands in for:
+#: - ptmweave's build, which downloads its sources (its Network is the released one);
+#: - phoskintime-ude: 0.1.1 cannot compile a run fitted with a likelihood whose noise is estimated (the example's
+#:   log_fc_gaussian writes noiseFormula = sigma_<layer>, a PEtab parameter the SBML does not have: GAPS U-1); it
+#:   does build on a linear_fc_mse run;
+#: - KinOpt and TFOpt only without the `kits` group (uv sync --group kits; [tool.uv] overrides: KinOpt#30, TFOpt#28).
+NOT_RELEASED_HERE = ("ptmweave", "phoskintime_ude") + tuple(t for t in ("kinopt", "tfopt")
+                                                           if importlib.util.find_spec(t) is None)
+
+
+def install(only=None):          # noqa: F811 - round 2 replaces round 1's: the same classes with the round-2 names
+    """Stand-ins for every tool, or for the tools named in `only` (the others are the released ones)."""
     from pktmodels import tools
     CALLS.clear()
-    for name, mod in (("ptmcurve", ptmcurve2), ("ptmweave", _ptmweave2()), ("kinopt", kinopt2), ("tfopt", tfopt2),
-                      ("phoskintime", phoskintime2), ("phoskintime_ude", phoskintime_ude2)):
-        tools.use(name, mod)
+    for name, mod in (("ptmcurve", lambda: ptmcurve2), ("ptmweave", _ptmweave2), ("kinopt", lambda: kinopt2),
+                      ("tfopt", lambda: tfopt2), ("phoskintime", lambda: phoskintime2),
+                      ("phoskintime_ude", lambda: phoskintime_ude2)):
+        tools.use(name, mod() if only is None or name in only else None)

@@ -109,3 +109,70 @@ def plan_grids(folder, protein, rna=None, phospho=None) -> Path:
     out.write_text(tomlkit.dumps(doc), encoding="utf-8")
     config.use(out)
     return out
+
+
+def use_run_config(run) -> Path | None:
+    """Workaround for phoskintime 0.7.6 (GAPS P-21, phoskintime#118) until a release fixes it; remove it then.
+
+    Reading a finished run again (`Model.equations`, the exports, the lab) rebuilds it from the selected config, and
+    with none selected it stops: "networkmodel config not found: config.toml". This selects, in this process, the
+    config the run was made with (`networkmodel.analysis.run_config`: the `--conf` of its command.txt), as
+    `phoskintime analyze` does for itself. Returns that file, or None when the run names none.
+    """
+    if run is None:
+        return None
+    from phoskintime.networkmodel.analysis import run_config
+    from phoskintime.networkmodel.run import config
+    conf = run_config(run)
+    if conf is not None:
+        config.use(conf)
+    return conf
+
+
+def runner_args(settings: dict) -> list[str]:
+    """Keyword settings as PhosKinTime runner options, checked against the runner's own parser (`runner.build_parser`):
+    `fit_evaluations_per_parameter=500` is `--fit-evaluations-per-parameter 500`, `sensitivity=True` the switch
+    `--sensitivity`, `sensitivity_by_observable=True` `--sensitivity-by-observable true`. An unknown name is refused."""
+    from collections import defaultdict
+    from phoskintime.networkmodel.run.runner import build_parser
+    actions = build_parser(defaultdict(lambda: None))._option_string_actions
+    out = []
+    for key, value in settings.items():
+        option = "--" + key.replace("_", "-")
+        action = actions.get(option)
+        if action is None:
+            raise ValueError(f"{key}: not a PhosKinTime runner option ({option}); "
+                             "python -m phoskintime.networkmodel.run.runner --help lists them")
+        if action.nargs == 0:                       # a switch
+            if not isinstance(value, bool):
+                raise ValueError(f"{key}: a switch ({option}); give True or False, not {value!r}")
+            out += [option] if value else []
+        else:
+            out += [option, ("true" if value else "false") if isinstance(value, bool) else str(value)]
+    return out
+
+
+def sensitivity_name(model, site):
+    """Workaround for phoskintime 0.7.6 (GAPS P-27) until a release fixes it; remove it then.
+
+    `Model.sensitivity(site)` matches the observable `site`, or one ending in `_<site>`, but
+    sensitivity_indices_by_observable.csv names them `<site>__<reduction>` (`sim.sensitivity.scalar_observables`), so a
+    site is never found. This returns `site` when phoskintime finds it; else the one `<site>__<reduction>` it finds,
+    for a reduction of `sim.sensitivity.REDUCTIONS`; else `site`, so that phoskintime's own error is raised.
+    """
+    if site is None:
+        return None
+    try:
+        model.sensitivity(site)
+        return site
+    except KeyError:
+        pass
+    from phoskintime.networkmodel.sim.sensitivity import REDUCTIONS
+    found = []
+    for r in REDUCTIONS:
+        try:
+            model.sensitivity(f"{site}__{r}")
+            found.append(f"{site}__{r}")
+        except KeyError:
+            pass
+    return found[0] if len(found) == 1 else site

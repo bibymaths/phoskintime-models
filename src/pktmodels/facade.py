@@ -230,10 +230,12 @@ class Data(Registered, ViewMixin):
 
     def add(self, layer: str, file, unit: str | None = None, values: str | None = None, design=None, *,
             baseline=None) -> Path:
-        """Write one layer's sheet and its `meta` row from a file.
+        """Write one layer's sheet and its `meta` row from a file, or the `conditions` sheet.
 
         Args:
-            layer: "mrna", "protein" or "phospho".
+            layer: "mrna", "protein" or "phospho"; or "conditions": the experiment's conditions as you describe them
+                (columns as `phoskintime study init` lays them out: condition, stimulus, perturbation, dose,
+                description), written as given. PhosKinTime refuses data whose conditions the sheet does not declare.
             file: a table in the sheet's layout (readable columns, condition, replicate, one column per time), or a
                 long one (the readable columns, condition, replicate, `time`, `value`); CSV, TSV or xlsx. With
                 `design`: an instrument file, read by `ptmcurve.convert` first.
@@ -250,8 +252,10 @@ class Data(Registered, ViewMixin):
         Returns:
             Path: data.xlsx.
         """
+        if layer == "conditions":
+            return self._conditions(file)
         if layer not in LAYERS:
-            raise ValueError(f"layer {layer!r}: one of {list(LAYERS)}")
+            raise ValueError(f"layer {layer!r}: one of {[*LAYERS, 'conditions']}")
         where = f"{Path(file).name} -> {layer}"
         if design is not None:
             table, unit, values = self._converted(layer, file, design, unit, values)
@@ -273,11 +277,28 @@ class Data(Registered, ViewMixin):
         say(f"data: {layer}: {len(table)} rows from {Path(file).name} ({unit}, {values})")
         return self.path
 
+    def _conditions(self, file) -> Path:
+        """The conditions sheet from a table, in the columns `phoskintime study init` wrote (nothing is filled in)."""
+        header = list(pd.read_excel(self.path, sheet_name="conditions", nrows=0).columns) \
+            if "conditions" in pd.ExcelFile(self.path).sheet_names else ["condition"]
+        table = _read_table(file)
+        table.columns = [str(c).strip() for c in table.columns]
+        extra = [c for c in table.columns if c not in header]
+        if "condition" not in table.columns or extra:
+            raise ValueError(f"{Path(file).name} -> conditions: columns {list(table.columns)}; the sheet has {header}"
+                             f"{f' (not {extra})' if extra else ''} and needs condition")
+        self._write("conditions", table.reindex(columns=header), None)
+        say(f"data: conditions: {', '.join(map(str, table['condition']))} from {Path(file).name}")
+        return self.path
+
     def _converted(self, layer, file, design, unit, values):
         """`ptmcurve.convert(file, out, design)`, then the canonical long table as the layer's sheet."""
         pc = tools.get("ptmcurve", "convert")
         out = self.study.root / SOURCES_DIR / f"{layer}.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
+        for old in out.parent.glob(f"{layer}.instrument.*"):            # one instrument file per layer
+            old.unlink()
+        shutil.copyfile(file, out.with_suffix(".instrument" + Path(file).suffix))   # what ptmcurve smooth reads
         shutil.copyfile(design, out.with_suffix(".design" + Path(design).suffix))
         done = pc.convert(file, out, design=design)
         dropped = ", ".join(f"{k}: {v}" for k, v in done.dropped.items()) or "none"
@@ -299,12 +320,16 @@ class Data(Registered, ViewMixin):
             long = long.drop(columns="ptm_id")
         return _wide(long, SHEET_IDS[layer], Path(file).name), read["time_unit"], read["value_type"]
 
-    def _write(self, layer: str, table: pd.DataFrame, meta_row: dict) -> None:
+    def _write(self, layer: str, table: pd.DataFrame, meta_row: dict | None) -> None:
         book = pd.read_excel(self.path, sheet_name=None, dtype=object)
         book[layer] = table
         meta = book.get("meta", pd.DataFrame(columns=["sheet", "time_unit", "value_type", "baseline"]))
+        if meta_row is None:                          # the conditions sheet has no meta row
+            meta_row = {}
         at = meta.index[meta["sheet"].astype(str) == layer]
-        if len(at):                                   # in place: the rows keep their order
+        if not meta_row:
+            book["meta"] = meta
+        elif len(at):                                   # in place: the rows keep their order
             for k, v in meta_row.items():
                 meta.loc[at[0], k] = v
             book["meta"] = meta.drop(index=at[1:])
@@ -431,12 +456,14 @@ class Curves(Registered, ViewMixin):
         return self._bundle
 
     def _input(self):
-        """(long table, design, value_type, time_unit) for ptmcurve smooth: what convert wrote, else the sheet."""
+        """(input, design, value_type, time_unit) for ptmcurve smooth: the instrument file `data.add` read with its
+        design (ptmcurve reads it as `ptmcurve smooth --input FILE --design DESIGN` does), else the sheet as a plain
+        long table (site_id, condition, replicate, time, value)."""
         root = self.study.root
-        converted = root / SOURCES_DIR / f"{self.layer}.csv"
-        if converted.is_file():
+        instrument = next(iter(sorted((root / SOURCES_DIR).glob(f"{self.layer}.instrument.*"))), None)
+        if instrument is not None:
             design = next(iter(sorted((root / SOURCES_DIR).glob(f"{self.layer}.design.*"))), None)
-            return converted, design, None, None
+            return instrument, design, None, None
         sheet = self.study.data.sheets().get(self.layer)
         if sheet is None:
             raise RuntimeError(f"the study has no {self.layer} data; study.data.add({self.layer!r}, ...) first")
@@ -677,7 +704,8 @@ class _Tool(Registered, ViewMixin):
         out = [self.study.root / self.results]
         if not again and self.study.steps.unchanged(self.step, self._reads(), settings_rec, out):
             return self
-        self.obj.fit(**settings)
+        with tools.workers_without_the_script():             # TFOpt's spawn pool would rerun a plain script
+            self.obj.fit(**settings)
         self.study.steps.done(self.step, self._reads(), settings_rec, out)
         return self
 
@@ -770,12 +798,15 @@ class Model(Registered, ViewMixin):
         self.folder = Path(folder) if folder is not None else study.root
         self.label = label
         self._m = None
+        self.settings: dict = {}            # what the last fit was given (the rivals reuse it)
 
     @property
     def m(self):
         """The `phoskintime.Model` of the folder (opened on its newest finished run)."""
         if self._m is None:
             self._m = tools.get("phoskintime", "Model").Model(self.folder)
+        if not tools.overridden("phoskintime"):
+            pkt.use_run_config(getattr(self._m, "run_dir", None))     # P-21 workaround, see pkt.use_run_config
         return self._m
 
     @property
@@ -790,19 +821,44 @@ class Model(Registered, ViewMixin):
             **settings) -> "Model":
         """`phoskintime.Model.fit` (`study.run`). `likelihood`, `posterior` and `priors` set the config's
         observation_model, `[networkmodel.posterior] method` and priors file for this run; without them the study's
-        config.toml decides. Returns self."""
+        config.toml decides. `priors` is a path, or a file name: the study folder's file of that name, else the file
+        PhosKinTime ships ("priors_likelihood.toml"); a name that is both is refused (GAPS P-23). Any other keyword
+        is a runner option of the same name, checked by `pkt.runner_args` (`fit_evaluations_per_parameter=500` is
+        `--fit-evaluations-per-parameter 500`, `sensitivity=True` the switch `--sensitivity`). Returns self."""
         if self.folder == self.study.root:
             self.study.ids()
+        self.settings = {"likelihood": likelihood, "posterior": posterior, "priors": priors, **settings}
+        priors = self._priors(priors)
+        extra = pkt.runner_args(settings)
         chosen = {"likelihood": likelihood, "posterior": posterior, "priors": priors, **settings}
         rec = {k: (str(v) if k == "priors" and v is not None else v) for k, v in chosen.items()}
         steps = S.Steps(self.folder, say=say)
         reads = _model_reads(self.folder)
         if not again and self.run_dir is not None and steps.unchanged("model", reads, rec, [self.run_dir], self.label):
             return self
-        self.m.fit(**{k: v for k, v in chosen.items() if v is not None})
+        given = {"likelihood": likelihood, "posterior": posterior, "priors": priors}
+        self.m.fit(**{k: v for k, v in given.items() if v is not None}, **({"extra_args": extra} if extra else {}))
         steps.done("model", reads, rec, [self.run_dir])
         say(f"{self.label}: {self.run_dir}")
         return self
+
+    def _priors(self, priors):
+        """A priors file name as one path: the study folder's, else PhosKinTime's own; both: refused (P-23)."""
+        if priors is None or Path(priors).is_absolute() or len(Path(priors).parts) > 1:
+            return priors
+        own = self.folder / priors
+        try:
+            shipped = pkt.shipped_file(str(priors))
+        except FileNotFoundError:
+            shipped = None
+        if own.is_file() and shipped is not None:
+            raise ValueError(f"priors {priors!r} is both the study's ({own}) and PhosKinTime's own ({shipped}); "
+                             "give the path you mean")
+        if own.is_file():
+            return own
+        if shipped is not None:
+            return Path(shipped)
+        raise FileNotFoundError(f"priors {priors!r}: not in {self.folder} and not a file PhosKinTime ships")
 
     # ---- tables and figures ----------------------------------------------------------------------------------------
     def _engine(self, name):
@@ -841,8 +897,15 @@ class Model(Registered, ViewMixin):
     @property
     def sensitivity(self) -> View:
         """Morris indices: run-wide, or of one site's observable (`X_<protein>_<psite>`)."""
-        return self.study.view("sensitivity", table=lambda site=None: self.m.sensitivity(self._observable(site)),
-                               plot=lambda site=None, top=15: self.m.plot_sensitivity(self._observable(site), top=top))
+        return self.study.view("sensitivity", table=lambda site=None: self.m.sensitivity(self._sensitivity_site(site)),
+                               plot=lambda site=None, top=15: self.m.plot_sensitivity(self._sensitivity_site(site),
+                                                                                       top=top))
+
+    def _sensitivity_site(self, site):
+        obs = self._observable(site)
+        if tools.overridden("phoskintime"):
+            return obs
+        return pkt.sensitivity_name(self.m, obs)                    # P-27 workaround, see pkt.sensitivity_name
 
     @property
     def steady_state(self) -> View:
@@ -1002,7 +1065,10 @@ class Rivals:
                 shutil.copy2(p, dest)
 
     def fit(self, again: bool = False, **settings) -> "Rivals":
-        """Each family's `phoskintime.Model.fit` with the same settings; returns self."""
+        """Each family's `phoskintime.Model.fit` with the same settings: those given, else the ones the study's own
+        model was fitted with (likelihood, priors, runner options), so that only the reactions differ. Returns self."""
+        if not settings:
+            settings = {k: v for k, v in getattr(self.study.model, "settings", {}).items() if v is not None}
         for model in self.models.values():
             model.fit(again=again, **settings)
         return self

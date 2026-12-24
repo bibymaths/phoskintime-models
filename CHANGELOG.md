@@ -3,9 +3,17 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
-Works with phoskintime 0.7.6 and ptmweave 0.3.1, both from PyPI.
+Works with phoskintime 0.7.6, ptmweave 0.3.1, ptmcurve 0.5.1, phoskintime-ude 0.1.1, KinOpt 0.13.0 and TFOpt 0.3.3, all
+from PyPI.
 
 ### Changed
+- ptmcurve and phoskintime-ude are dependencies (they were optional). KinOpt and TFOpt are the `kits` group
+  (`uv sync --group kits`), not dependencies: KinOpt 0.13.0 declares pyarrow < 25 (KinOpt#30) and TFOpt 0.3.3
+  pandas < 3 (TFOpt#28), and phoskintime 0.7.6 needs pyarrow 26 and pandas 3. `[tool.uv] override-dependencies`
+  installs them together; only uv reads it, so a wheel requiring them would not install with pip. They move into the
+  dependencies when releases fix those bounds. In that one environment their CLIs pass the guide's check and their
+  own test suites fail nothing that does not fail in their declared environments, except TFOpt's `fill_gaps`
+  path on pandas 3 (on TFOpt#28; GAPS W-8). pydot (TFOpt's diagram) is in the group; CI installs Graphviz.
 - phoskintime 0.7.6 (was 0.7.2), pinned exactly. On 0.7.6 a mechanism of a family of its own needs a start value per
   parameter: the guide's `primed_site.toml` takes those of phoskintime's own example (GAPS P-25).
 - `build` writes one study folder for `phoskintime.study` (config, mechanism, `data.xlsx`, `network/`) from the run spec,
@@ -20,8 +28,27 @@ Works with phoskintime 0.7.6 and ptmweave 0.3.1, both from PyPI.
   (`docs/python.md`, `examples/my_study.py`). It calls the tools' own functions (ptmcurve, ptmweave, KinOpt, TFOpt,
   PhosKinTime, phoskintime-ude) and adds no science. Every result is a `View` with `.table()`, `.plot()`, `.save()`,
   `.summary()`; names such as "STAT5A Y694" are resolved through the study's `ids.csv`; a finished step is skipped
-  when the sha256 of what it read and its settings are unchanged. Needs the tools' facade releases; until then CI runs
-  the example on stand-ins (`tools/run_my_study.py`, `tests/standins.py`). The CLI is unchanged.
+  when the sha256 of what it read and its settings are unchanged. `tools/run_my_study.py --real` (in CI) runs the example
+  top to bottom on the released tools: ptmcurve smooths, KinOpt, TFOpt and PhosKinTime fit the invented data. It
+  keeps stand-ins for ptmweave's `build`, which downloads its sources, and for phoskintime-ude, which cannot yet read
+  a likelihood run (GAPS U-1), and it does not serve `study.explore()` (it serves until Ctrl+C). The tests and
+  `run_my_study.py` without `--real` use stand-ins (`tests/standins.py`). The CLI is unchanged.
+- `study.model.fit(priors="priors_likelihood.toml")`: a file name is the study folder's file, else the one PhosKinTime
+  ships; one that is both is refused (GAPS P-23). Other keywords are runner options, checked against the runner's own
+  parser (`pkt.runner_args`: `fit_evaluations_per_parameter=500`, `sensitivity=True`); the rivals reuse the study
+  model's settings, so that only the reactions differ.
+- `study.data.add("conditions", file)`: the study's conditions sheet, columns checked against `study init`'s.
+  `data.add` of an instrument file keeps it (`sources/<layer>.instrument.*`), and `study.curves` reads it with its
+  design, as ptmcurve's `entities` and `smooth` need.
+- KinOpt and TFOpt fits run with `tools.workers_without_the_script()`: TFOpt's `spawn` pool ran a plain script
+  again from the top in every worker (GAPS W-9).
+- `pktmodels.pkt.sensitivity_name`: until a phoskintime release fixes it (GAPS P-27), `study.model.sensitivity` finds
+  a site in the per-observable table, whose ids end in `__<reduction>`.
+- `pktmodels.pkt.use_run_config(run)`: until a phoskintime release fixes it (GAPS P-21), reading a finished run again
+  (`study.model.equations`, the exports, the lab) selects the config the run was made with (its `command.txt`).
+- The example's raw files: `sites.txt` has MaxQuant's columns (values unchanged), `protein.csv` a 5 min point (the
+  kinase's drive is needed at every phospho time), `rna.csv` times inside the phospho grid (0–1 h; TFOpt does not
+  extrapolate, GAPS W-10), `conditions.csv` the IL2 condition (all invented).
 - One list of every name a study offers (`src/pktmodels/registry.py`): the parts' attributes beyond round 1
   (`study.kinases.load`, `study.tfs.dominant`, `study.network.unmapped`, `study.curves.samples`, `study.gaps.corrected`,
   `study.model.ensemble`, `study.model.lab.timecourse`, `rivals.overview()`, ...), `study.help()` and
@@ -37,7 +64,7 @@ Works with phoskintime 0.7.6 and ptmweave 0.3.1, both from PyPI.
   notebook and examples are run by the tests.
 - `fetch` reads protein and mRNA series and replicates (ChronosPTM API 1.2), and writes `ids_input.csv` and `ids.csv`.
 - Bundle schema 1.7; the run card lists latent TFs, declared-drive sites and start values that were moved into their bounds.
-- `tools/check_guide_tools.py` in CI: the released KinOpt and TFOpt on the guide's study.
+- `tools/check_guide_tools.py` in CI: the released KinOpt (0.13.0) and TFOpt (0.3.3) on the guide's study.
 - A note on scaling out with Nextflow (`docs/SCALING.md`); nothing is built.
 - Several kinases and conditions in one study.
 - Network from `ptmweave build` or a folder; its licences and hashes on the card; `--public` follows its terms.

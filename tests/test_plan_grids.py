@@ -58,3 +58,49 @@ def test_a_model_without_data_builds_with_it(tmp_path, monkeypatch):
 def test_a_grid_of_one_time_is_refused(tmp_path):
     with pytest.raises(ValueError, match="at least two distinct times"):
         pkt.plan_grids(tmp_path, protein=[0, 0])
+
+
+def test_use_run_config_selects_the_config_a_run_was_made_with(tmp_path):
+    """pkt.use_run_config: the workaround for P-21 until a release fixes it."""
+    from phoskintime.networkmodel.run import config
+    conf = tmp_path / "study" / "config.toml"
+    conf.parent.mkdir()
+    conf.write_text(Path(pkt.api().default_config()).read_text())
+    run = tmp_path / "run"
+    run.mkdir()
+    assert pkt.use_run_config(run) is None and pkt.use_run_config(None) is None       # no command.txt: nothing
+    (run / "command.txt").write_text(f"runner.py --conf {conf} --output-dir {run}\n")
+    assert pkt.use_run_config(run) == conf and Path(config.selected().path) == conf
+
+
+def test_runner_args_follow_the_runner_s_own_parser():
+    assert pkt.runner_args({"fit_evaluations_per_parameter": 500, "sensitivity": True,
+                            "sensitivity_by_observable": True}) == [
+        "--fit-evaluations-per-parameter", "500", "--sensitivity", "--sensitivity-by-observable", "true"]
+    assert pkt.runner_args({"sensitivity": False}) == []
+    with pytest.raises(ValueError, match="not a PhosKinTime runner option"):
+        pkt.runner_args({"fit_evaluation": 5})
+    with pytest.raises(ValueError, match="a switch"):
+        pkt.runner_args({"sensitivity": "yes"})
+
+
+class _Sensitivity:
+    """`Model.sensitivity` as phoskintime 0.7.6 has it: an exact id, or one ending in `_<site>` (GAPS P-27)."""
+
+    def __init__(self, names):
+        self.names = names
+
+    def sensitivity(self, site):
+        match = [n for n in self.names if n == site] or [n for n in self.names if n.endswith(f"_{site}")]
+        if len(match) != 1:
+            raise KeyError(site)
+        return match[0]
+
+
+def test_sensitivity_name_finds_the_reduced_observable():
+    m = _Sensitivity(["X_P42229_Y_694__mean", "P_P42229__mean"])
+    assert pkt.sensitivity_name(m, "X_P42229_Y_694") == "X_P42229_Y_694__mean"
+    assert pkt.sensitivity_name(m, "X_P42229_Y_694__mean") == "X_P42229_Y_694__mean"      # given as it is
+    assert pkt.sensitivity_name(m, "X_NOPE") == "X_NOPE" and pkt.sensitivity_name(m, None) is None  # phoskintime's error
+    two = _Sensitivity(["X_A__mean", "X_A__max"])
+    assert pkt.sensitivity_name(two, "X_A") == "X_A"                                       # never a silent choice

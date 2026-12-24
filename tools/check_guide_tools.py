@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples" / "guide"))
-KINOPT, TFOPT = "uvx --python 3.13 kinopt@0.12.1", "uvx --python 3.13 tfopt@0.3.2"
+KINOPT, TFOPT = "uvx --python 3.13 kinopt@0.13.0", "uvx --python 3.13 tfopt@0.3.3"
 
 
 def main(kinopt=KINOPT, tfopt=TFOPT) -> int:

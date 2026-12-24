@@ -9,7 +9,9 @@ stand-ins until the tools' facade releases are out. `use(name, None)` puts the i
 """
 from __future__ import annotations
 
+import contextlib
 import importlib
+import sys
 
 #: tool -> (how to install it, the importer). phoskintime and ptmweave go through their one module.
 TOOLS = {
@@ -70,6 +72,11 @@ def use(name: str, module) -> None:
         _OVERRIDES[name] = module
 
 
+def overridden(name: str) -> bool:
+    """True when tool `name` is a stand-in (`use`) in this process."""
+    return name in _OVERRIDES
+
+
 def version(name: str) -> str:
     """The version of a tool as the report records it: its `__version__`, else the installed distribution's."""
     mod = _OVERRIDES.get(name)
@@ -80,3 +87,23 @@ def version(name: str) -> str:
         return dist_version(name.replace("_", "-"))
     except PackageNotFoundError:
         return "not installed"
+
+
+@contextlib.contextmanager
+def workers_without_the_script():
+    """While a tool runs in this process, its `spawn` workers do not run the user's script again.
+
+    multiprocessing's `spawn` (TFOpt's multi-start pool, `tfopt.local.opt.workers`) starts each worker by running the
+    main script again, so a script without `if __name__ == "__main__":` (examples/my_study.py) would run again, from
+    the top, in every worker. With the main module's file and spec hidden, the workers start as they do from a
+    notebook: they import only the tool's own modules, which hold the functions they run. Restored afterwards.
+    """
+    main = sys.modules.get("__main__")
+    hidden = {k: getattr(main, k) for k in ("__file__", "__spec__") if getattr(main, k, None) is not None}
+    for k in hidden:
+        setattr(main, k, None) if k == "__spec__" else delattr(main, k)
+    try:
+        yield
+    finally:
+        for k, v in hidden.items():
+            setattr(main, k, v)

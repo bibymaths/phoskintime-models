@@ -18,6 +18,7 @@ study.help()
 # %% what moves?
 study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
 study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv", baseline=0)  # or baseline="first"
+study.data.add("conditions", "raw/conditions.csv")
 study.data.inspect("raw/sites.txt")
 study.data.plot()
 if SLOW:  # slow: pkt-models fetch (chronos.fetch_records, fetch.to_study)
@@ -93,7 +94,7 @@ study.tfs.check()
 # %% how does it work?
 study.model.explain()
 if SLOW:  # slow: phoskintime.Model(folder).fit(likelihood=...)
-    study.model.fit(likelihood="log_fc_gaussian")
+    study.model.fit(likelihood="log_fc_gaussian", priors="priors_likelihood.toml", fit_evaluations_per_parameter=500, sensitivity=True, sensitivity_by_observable=True)
 study.model.plot()
 study.model.equations.save("il2_equations.md")
 study.model.parameters.table()

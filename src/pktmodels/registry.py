@@ -56,6 +56,8 @@ ENTRIES: list[Entry] = [
     _e("data", "add", "moves", "own", 'baseline, your choice: 0 (against t = 0) or "first" (against the earliest '
        'time, for data that start later); intensities need one', 'study.data.add("phospho", "raw/sites.txt", '
        'design="raw/design.tsv", baseline=0)  # or baseline="first"'),
+    _e("data", "add", "moves", "own", "the conditions sheet, as you describe them; PhosKinTime refuses undeclared ones",
+       'study.data.add("conditions", "raw/conditions.csv")'),
     _e("data", "inspect", "moves", "call", "ptmcurve.inspect(file, design=None)", 'study.data.inspect("raw/sites.txt")',
        source="ptmcurve"),
     _e("data", "plot", "moves", "own", "the coverage of every layer (data.xlsx)", "study.data.plot()"),
@@ -160,7 +162,8 @@ ENTRIES: list[Entry] = [
     # ---- the model: how does it work? ---------------------------------------------------------------------------
     _e("model", "explain", "works", "own", "api.explain_mechanism", "study.model.explain()"),
     _e("model", "fit", "works", "own", "phoskintime.Model(folder).fit(likelihood=...)",
-       'study.model.fit(likelihood="log_fc_gaussian")', slow=True),
+       'study.model.fit(likelihood="log_fc_gaussian", priors="priors_likelihood.toml", '
+       'fit_evaluations_per_parameter=500, sensitivity=True, sensitivity_by_observable=True)', slow=True),
     _e("model", "plot", "works", "own", "Model.plot_fit(layer, site)", "study.model.plot()"),
     _e("model", "equations", "works", "own", "Model.equations()", 'study.model.equations.save("il2_equations.md")'),
     _e("model", "parameters", "works", "own", "Model.parameters()", "study.model.parameters.table()"),

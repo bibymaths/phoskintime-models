@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """CI: run examples/my_study.py top to bottom, as written, in a new folder with the invented raw files.
 
-The tools' Python classes (phoskintime.Model, kinopt.KinOpt, tfopt.TFOpt, ptmcurve, ptmweave's Network.regulators
-and .around, phoskintime-ude) are not released yet, so they are replaced by the stand-ins of tests/standins.py, which
-have the same shapes and compute nothing that is a fit. phoskintime's study folders, id mapping (`ptmweave map`,
-offline with the invented mapping table) and model families are the released ones.
+By default every tool is a stand-in of tests/standins.py (same shapes, nothing computed is a fit): quick, for every
+push. phoskintime's study folders, id mapping (`ptmweave map`, offline with the invented mapping table) and model
+families are always the released ones.
 
-    python tools/run_my_study.py [FOLDER] [--gallery]      # default: a temporary folder
+    python tools/run_my_study.py [FOLDER] [--gallery] [--real]      # default: a temporary folder
 
 --gallery: then examples/gallery.py in the same folder (its slow lines left out, as in CI).
+--real: the released tools (phoskintime fits, ptmcurve smooths, phoskintime-ude trains, on the invented data);
+        KinOpt and TFOpt fit too when the `kits` group is installed (uv sync --group kits); stand-ins only for
+        standins.NOT_RELEASED_HERE: ptmweave's build, which downloads its sources, phoskintime-ude, which cannot yet
+        read a likelihood run (GAPS U-1), and KinOpt and TFOpt without that group. The last line,
+        study.explore(), is not served: it serves until Ctrl+C.
 """
 import os, runpy, shutil, sys, tempfile
 from pathlib import Path
@@ -18,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    gallery = "--gallery" in argv
-    argv = [a for a in argv if a != "--gallery"]
+    gallery, real = "--gallery" in argv, "--real" in argv
+    argv = [a for a in argv if a not in ("--gallery", "--real")]
     work = Path(argv[0]) if argv else Path(tempfile.mkdtemp(prefix="my_study-"))
     work.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "examples" / "raw", work / "raw", dirs_exist_ok=True)
@@ -29,9 +33,21 @@ def main(argv=None) -> int:
     os.environ["PKTMODELS_MAPPING"] = str(work / "raw" / "mapping.csv")
     sys.path.insert(0, str(ROOT / "tests"))
     import standins
-    standins.install()
+    standins.install(standins.NOT_RELEASED_HERE if real else None)
+    if real:
+        # study.explore() serves PhosKinTime's app until Ctrl+C (networkmodel.app.server.serve), so it cannot run
+        # unattended: here it only checks that the app is there, and says so.
+        import pktmodels.facade as facade
+
+        def explore(self, **options):
+            from phoskintime.networkmodel.app import server
+            assert callable(server.serve)
+            print("explore: not served here (it serves until Ctrl+C); phoskintime's app is installed", flush=True)
+            return 0
+        facade.Study.explore = explore
     os.chdir(work)
-    print(f"my_study: running in {work} on stand-ins (not fits)", flush=True)
+    print(f"my_study: running in {work} on " + (f"the released tools (stand-ins: {', '.join(standins.NOT_RELEASED_HERE)})"
+          if real else "stand-ins (not fits)"), flush=True)
     runpy.run_path(str(work / "my_study.py"), run_name="__main__")
     for need in ("studies/il2/data.xlsx", "studies/il2/ids.csv", "studies/il2/network/manifest.json", "il2.html",
                  "il2_equations.md", "il2/report.html"):

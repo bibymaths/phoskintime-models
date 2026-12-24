@@ -91,6 +91,12 @@ uv run pytest -q
 uv run pkt-models verify
 ```
 
+KinOpt and TFOpt in the same environment, for `study.kinases` and `study.tfs`: `uv sync --locked --extra dev --group
+kits`. Their released versions declare pandas and pyarrow bounds that exclude phoskintime 0.7.6's
+([KinOpt#30](https://github.com/bibymaths/KinOpt/issues/30), [TFOpt#28](https://github.com/bibymaths/TFOpt/issues/28)),
+so the group installs them with uv's `override-dependencies` (`pyproject.toml`). pip does not read those, so with pip
+give each its own environment, as the guide's network page does.
+
 Installed from PyPI (from release 0.1.0), the kit works on the registry it is run in: the nearest folder at or above the
 working folder that has `runs/` and `licences/`, or the folder named by `PKT_MODELS_ROOT`:
 

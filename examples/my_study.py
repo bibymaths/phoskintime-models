@@ -13,6 +13,7 @@ study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv",
                baseline=0)  # intensities: against t = 0; data that start later: baseline="first"
 study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
 study.data.add("mrna", "raw/rna.csv", unit="h", values="linear_fc")
+study.data.add("conditions", "raw/conditions.csv")
 study.data.plot()
 
 # what moves?
@@ -39,7 +40,9 @@ study.tfs.diagram.plot()
 
 # how does it work?
 study.model.explain()
-study.model.fit(likelihood="log_fc_gaussian")
+study.model.fit(likelihood="log_fc_gaussian", priors="priors_likelihood.toml",
+                fit_evaluations_per_parameter=500,  # runner options; the rivals reuse these settings
+                sensitivity=True, sensitivity_by_observable=True)
 study.model.plot()
 study.model.equations.save("il2_equations.md")
 study.model.parameters.table()

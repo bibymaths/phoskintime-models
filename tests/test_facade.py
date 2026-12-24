@@ -39,6 +39,7 @@ def study(tmp_path):
     """The example's study with its three layers (invented data)."""
     s = Study(tmp_path / "il2", title="IL-2", mapping=RAW / "mapping.csv", offline=True)
     s.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv", baseline=0)
+    s.data.add("conditions", RAW / "conditions.csv")
     s.data.add("protein", RAW / "protein.csv", unit="min", values="linear_fc")
     s.data.add("mrna", RAW / "rna.csv", unit="h", values="linear_fc")
     return s
@@ -95,7 +96,7 @@ def test_data_add_writes_the_sheet_and_meta_row_as_study_init_lays_them_out(stud
     protein = pd.read_csv(RAW / "protein.csv", dtype=object)
     assert (book["protein"].astype(str).to_numpy() == protein.astype(str).to_numpy()).all()   # values as they are
     mrna = book["mrna"]
-    assert list(mrna.columns) == ["protein", "gene", "condition", "replicate", "0", "0.5", "1", "2"]
+    assert list(mrna.columns) == ["protein", "gene", "condition", "replicate", "0", "0.25", "0.5", "1"]
     meta = book["meta"].set_index("sheet")
     assert meta.loc["protein", "time_unit"] == "min" and meta.loc["mrna", "time_unit"] == "h"
     assert meta.loc["phospho", "value_type"] == "log2_intensity" and meta.loc["mrna", "value_type"] == "linear_fc"
@@ -189,7 +190,7 @@ def test_data_coverage_is_a_table_and_a_figure(study):
 def test_curves_are_ptmcurve_smooth_of_the_converted_table(study):
     study.curves.fit(seed=3)
     (source, out), kw = calls("ptmcurve", "smooth")[0][2:]
-    assert source == study.root / "sources" / "phospho.csv" and kw["seed"] == 3 and kw["design"].name == "phospho.design.tsv"
+    assert source == study.root / "sources" / "phospho.instrument.txt" and kw["seed"] == 3 and kw["design"].name == "phospho.design.tsv"
     ids = pd.read_csv(kw["id_map"])
     assert SITE_ID in set(ids["id"])                                  # ptmweave map --key site_id
     bundle = standins.Bundle(out)
@@ -314,6 +315,42 @@ def test_steps_are_skipped_when_nothing_changed_and_run_with_again(fitted, capsy
     (fitted.root / "priors_lognormal.toml").write_text("# changed\n")             # a file it reads changed: runs
     fitted.model.fit(likelihood="log_fc_gaussian", posterior="laplace")
     assert fitted.model.run_dir != run
+
+
+def test_fit_takes_priors_by_name_and_runner_options_by_keyword(built):
+    from pktmodels import pkt
+    built.model.fit(likelihood="log_fc_gaussian", priors="priors_likelihood.toml", fit_evaluations_per_parameter=500)
+    got = calls("phoskintime", "fit")[-1][3]
+    assert got["priors"] == Path(pkt.shipped_file("priors_likelihood.toml"))          # PhosKinTime's own file
+    assert got["extra_args"] == ["--fit-evaluations-per-parameter", "500"]
+    own = built.root / "priors_mine.toml"
+    own.write_text(Path(pkt.shipped_file("priors_likelihood.toml")).read_text())
+    built.model.fit(priors="priors_mine.toml")
+    assert calls("phoskintime", "fit")[-1][3]["priors"] == own                         # the study's own file
+    (built.root / "priors_likelihood.toml").write_text(own.read_text())
+    with pytest.raises(ValueError, match="both the study's"):                         # GAPS P-23: never silently
+        built.model.fit(priors="priors_likelihood.toml")
+    with pytest.raises(FileNotFoundError, match="not a file PhosKinTime ships"):
+        built.model.fit(priors="nowhere.toml")
+
+
+def test_rivals_are_fitted_with_the_study_model_s_settings(built):
+    built.model.fit(likelihood="log_fc_gaussian", priors="priors_likelihood.toml", fit_evaluations_per_parameter=500)
+    study_fit = calls("phoskintime", "fit")[-1][3]
+    rivals = built.rivals("sequential")
+    rivals.fit()
+    rival_fit = calls("phoskintime", "fit")[-1]
+    assert Path(rival_fit[2][0]).name == "sequential" and rival_fit[3] == study_fit
+
+
+def test_the_conditions_sheet_is_written_as_given(study, tmp_path):
+    book = pd.read_excel(study.data.path, sheet_name=None, dtype=object)
+    assert list(book["conditions"]["condition"]) == ["IL2"]
+    assert book["conditions"].iloc[0]["description"].startswith("invented")
+    bad = tmp_path / "bad.csv"
+    bad.write_text("condition,colour\nIL2,red\n")
+    with pytest.raises(ValueError, match=r"not \['colour'\]"):
+        study.data.add("conditions", bad)
 
 
 def test_rivals_change_only_the_reactions(fitted):
