@@ -8,11 +8,9 @@ families are always the released ones.
     python tools/run_my_study.py [FOLDER] [--gallery] [--real]      # default: a temporary folder
 
 --gallery: then examples/gallery.py in the same folder (its slow lines left out, as in CI).
---real: the released tools (phoskintime fits, ptmcurve smooths, phoskintime-ude trains, on the invented data);
-        KinOpt and TFOpt fit too when the `kits` group is installed (uv sync --group kits); stand-ins only for
-        standins.NOT_RELEASED_HERE: ptmweave's build, which downloads its sources, phoskintime-ude, which cannot yet
-        read a likelihood run (GAPS U-1), and KinOpt and TFOpt without that group. The last line,
-        study.explore(), is not served: it serves until Ctrl+C.
+--real: the released tools (phoskintime, KinOpt and TFOpt fit, ptmcurve smooths, phoskintime-ude trains, on the
+        invented data); a stand-in only for standins.NOT_RELEASED_HERE: ptmweave's build, which downloads its
+        sources. The last line, study.explore(), is not served: it serves until Ctrl+C.
 """
 import os, runpy, shutil, sys, tempfile
 from pathlib import Path

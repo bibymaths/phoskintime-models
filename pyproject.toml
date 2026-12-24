@@ -19,8 +19,9 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
-requires-python = "==3.14.*"        # phoskintime 0.7.x requires exactly 3.14
-dependencies = ["phoskintime==0.7.6", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.3.1", "ptmcurve>=0.5.1", "phoskintime-ude>=0.1.1"]
+requires-python = "==3.14.*"        # phoskintime 0.8.x requires exactly 3.14
+# tfopt[viz]: pydot for TFOpt's diagram (it also needs Graphviz's dot)
+dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.4.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt[viz]>=0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"
@@ -33,10 +34,6 @@ dev = ["pytest", "nbclient", "ipykernel"]     # the last two run the guide's not
 
 [dependency-groups]
 docs = ["zensical==0.1.6"]      # documentation site only; not needed to use the kit
-# KinOpt and TFOpt in the same environment: a group, not a dependency, until KinOpt#30 and TFOpt#28 are
-# released, because only uv applies [tool.uv] override-dependencies (a wheel requiring them would not
-# install with pip). uv sync --group kits
-kits = ["kinopt==0.13.0", "tfopt==0.3.3", "pydot"]      # pydot (and Graphviz's dot): TFOpt's diagram
 
 [project.scripts]
 pkt-models = "pktmodels.cli:main"
@@ -47,8 +44,3 @@ packages = ["src/pktmodels"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-[tool.uv]
-# KinOpt 0.13.0 declares pyarrow<25 (KinOpt#30) and TFOpt 0.3.3 pandas<3 (TFOpt#28); phoskintime 0.7.6 needs pyarrow 26
-# and pandas 3. uv installs them together only with these overrides; pip does not read them. The kits
-# group's KinOpt and TFOpt on pandas 3 / pyarrow 26: tools/check_guide_tools.py and their own tests.
-override-dependencies = ["pyarrow>=26,<27", "pandas>=3.1.2,<4"]

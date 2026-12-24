@@ -731,8 +731,7 @@ class _Tool(Registered, ViewMixin):
         out = [self.study.root / self.results]
         if not again and self.study.steps.unchanged(self.step, self._reads(), settings_rec, out):
             return self
-        with tools.workers_without_the_script():             # TFOpt's spawn pool would rerun a plain script
-            self.obj.fit(**settings)
+        self.obj.fit(**settings)
         self.study.steps.done(self.step, self._reads(), settings_rec, out)
         return self
 
@@ -832,8 +831,6 @@ class Model(Registered, ViewMixin):
         """The `phoskintime.Model` of the folder (opened on its newest finished run)."""
         if self._m is None:
             self._m = tools.get("phoskintime", "Model").Model(self.folder)
-        if not tools.overridden("phoskintime"):
-            pkt.use_run_config(getattr(self._m, "run_dir", None))     # P-21 workaround, see pkt.use_run_config
         return self._m
 
     @property
@@ -927,15 +924,8 @@ class Model(Registered, ViewMixin):
     @property
     def sensitivity(self) -> View:
         """Morris indices: run-wide, or of one site's observable (`X_<protein>_<psite>`)."""
-        return self._v("sensitivity", table=lambda site=None: self.m.sensitivity(self._sensitivity_site(site)),
-                               plot=lambda site=None, top=15: self.m.plot_sensitivity(self._sensitivity_site(site),
-                                                                                       top=top))
-
-    def _sensitivity_site(self, site):
-        obs = self._observable(site)
-        if tools.overridden("phoskintime"):
-            return obs
-        return pkt.sensitivity_name(self.m, obs)                    # P-27 workaround, see pkt.sensitivity_name
+        return self._v("sensitivity", table=lambda site=None: self.m.sensitivity(self._observable(site)),
+                               plot=lambda site=None, top=15: self.m.plot_sensitivity(self._observable(site), top=top))
 
     @property
     def steady_state(self) -> View:

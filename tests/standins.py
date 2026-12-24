@@ -9,7 +9,6 @@ writes says "stand-in". `install()` puts them in place (`pktmodels.tools.use`); 
 from __future__ import annotations
 
 import json
-import importlib.util
 import types
 from collections import namedtuple
 from dataclasses import dataclass
@@ -801,14 +800,9 @@ tfopt2 = types.SimpleNamespace(TFOpt=TFOpt2, __version__="stand-in")
 phoskintime_ude2 = types.SimpleNamespace(UDE=UDE2, Result=Result2, __version__="stand-in")
 
 
-#: what `run_my_study.py --real` still stands in for:
-#: - ptmweave's build, which downloads its sources (its Network is the released one);
-#: - phoskintime-ude: 0.1.1 cannot compile a run fitted with a likelihood whose noise is estimated (the example's
-#:   log_fc_gaussian writes noiseFormula = sigma_<layer>, a PEtab parameter the SBML does not have: GAPS U-1); it
-#:   does build on a linear_fc_mse run;
-#: - KinOpt and TFOpt only without the `kits` group (uv sync --group kits; [tool.uv] overrides: KinOpt#30, TFOpt#28).
-NOT_RELEASED_HERE = ("ptmweave", "phoskintime_ude") + tuple(t for t in ("kinopt", "tfopt")
-                                                           if importlib.util.find_spec(t) is None)
+#: what `run_my_study.py --real` still stands in for: ptmweave's build, which downloads its sources (its Network is
+#: the released one).
+NOT_RELEASED_HERE = ("ptmweave",)
 
 
 def install(only=None):          # noqa: F811 - round 2 replaces round 1's: the same classes with the round-2 names

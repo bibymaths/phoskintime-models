@@ -7,12 +7,6 @@ resolution-markers = [
     "sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
-[manifest]
-overrides = [
-    { name = "pandas", specifier = ">=3.1.2,<4" },
-    { name = "pyarrow", specifier = ">=26,<27" },
-]
-
 [[package]]
 name = "absl-py"
 version = "2.5.1"
@@ -472,6 +466,18 @@ wheels = [
 ]
 
 [[package]]
+name = "gravis"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "setuptools" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/73/76/10b6264a45fffb565b9ad26b9fbc4ba91c2ca700f8dbfba84dcdebf5cbdd/gravis-0.1.0.tar.gz", hash = "sha256:a36342602aa7da3bbd674c970439717926a8f7ca0678aa82cc5d756e8c2a529b", size = 648634, upload-time = "2021-12-08T21:43:19.456Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/fb/6a1659424cfab2d8df49f3f02ca11bf7ca303775681f105239b556c9146c/gravis-0.1.0-py3-none-any.whl", hash = "sha256:ccfb4dbba13c7570f1f33b35ab5d536868acf5ce8a0c427fd898340cf4e414f4", size = 659146, upload-time = "2021-12-08T21:43:15.348Z" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -841,7 +847,7 @@ wheels = [
 
 [[package]]
 name = "kinopt"
-version = "0.13.0"
+version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "adjusttext" },
@@ -860,9 +866,9 @@ dependencies = [
     { name = "seaborn" },
     { name = "statsmodels" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a7/4b/06021089385c66537c05c92efabdfc3107736a7e58f67afff87bf4fb166d/kinopt-0.13.0.tar.gz", hash = "sha256:626f0f4553fb26f03e3a14f9549db0edd7565d17b11997b3b2e4f0bc10340ba0", size = 261470, upload-time = "2026-12-24T02:28:09.725Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/54/ec26c3505594b894c760e61c49c81740458d4e375dd2007d1b000ddadad3/kinopt-0.14.0.tar.gz", hash = "sha256:23d8efede60f4f47fe6ded430e72dc9d2fbe854134fdd3e0539dcfdbac8e5ace", size = 270975, upload-time = "2026-12-24T13:33:46.52Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/60/e1b14d4ccb21129d43432bf2612c6e9ba93da2c698feba7321bc0e319ae6/kinopt-0.13.0-py3-none-any.whl", hash = "sha256:af095252425450fda202e5f53f8297841fd5c750eac1dbdfc3efecb3080a65ab", size = 220739, upload-time = "2026-12-24T02:28:08.429Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/c1/a0f411276b71642198f0709d8d3c7b59895b9501d2e5c2a2776cecbbdae5/kinopt-0.14.0-py3-none-any.whl", hash = "sha256:e9569be0711b40d1736c915b5bf96cad9f8dc0e971965629986e25699c6eda1e", size = 225352, upload-time = "2026-12-24T13:33:45.142Z" },
 ]
 
 [[package]]
@@ -1472,7 +1478,7 @@ wheels = [
 
 [[package]]
 name = "phoskintime"
-version = "0.7.6"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h5py" },
@@ -1512,9 +1518,9 @@ dependencies = [
     { name = "xlsxwriter" },
     { name = "zeus-mcmc" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/73/62/ae4c0f0a642ed211a9ee98c883e1f8370cbdd246f4276526e5da82a708aa/phoskintime-0.7.6.tar.gz", hash = "sha256:da9140efa6cd0a54683497d47210dea85b817806b71eae722169962b985923d2", size = 2164211, upload-time = "2026-12-24T03:16:07.996Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7c/f8/42c3d3900370a22b73d0024a929c2e4a9ad5c0e9ce9876cc3a0843997ab6/phoskintime-0.8.0.tar.gz", hash = "sha256:9842be9591b2caa6c5d38b5716cf8417a7f94f42335f8c080ff553d7f3facc93", size = 2195203, upload-time = "2026-12-24T16:48:58.672Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/d6/448508e05414c6d7875a2a505f2f3dd1032e425fbb5f6328c0185e5d96f3/phoskintime-0.7.6-py3-none-any.whl", hash = "sha256:74e8a3cfe977fe3b9adcfddcec160065b18261ce9975a3c7a1c5ff9160445f21", size = 1757241, upload-time = "2026-12-24T03:16:06.289Z" },
+    { url = "https://files.pythonhosted.org/packages/29/c0/5245105611eac669b8e61482196c56fc0e5c196cb272e9866962d24c7d17/phoskintime-0.8.0-py3-none-any.whl", hash = "sha256:0c04460f23c5b0530d34a32094a3ca35f398ebdd5d8096343a8d751869f3302e", size = 1772875, upload-time = "2026-12-24T16:48:57.232Z" },
 ]
 
 [[package]]
@@ -1522,6 +1528,7 @@ name = "phoskintime-models"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "kinopt" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "phoskintime" },
@@ -1529,6 +1536,7 @@ dependencies = [
     { name = "ptmcurve" },
     { name = "ptmweave" },
     { name = "rich" },
+    { name = "tfopt", extra = ["viz"] },
     { name = "tomlkit" },
 ]
 
@@ -1543,39 +1551,31 @@ dev = [
 docs = [
     { name = "zensical" },
 ]
-kits = [
-    { name = "kinopt" },
-    { name = "pydot" },
-    { name = "tfopt" },
-]
 
 [package.metadata]
 requires-dist = [
     { name = "ipykernel", marker = "extra == 'dev'" },
+    { name = "kinopt", specifier = ">=0.14.0" },
     { name = "nbclient", marker = "extra == 'dev'" },
     { name = "openpyxl" },
     { name = "pandas" },
-    { name = "phoskintime", specifier = "==0.7.6" },
-    { name = "phoskintime-ude", specifier = ">=0.1.1" },
-    { name = "ptmcurve", specifier = ">=0.5.1" },
-    { name = "ptmweave", specifier = ">=0.3.1" },
+    { name = "phoskintime", specifier = "==0.8.0" },
+    { name = "phoskintime-ude", specifier = ">=0.2.0" },
+    { name = "ptmcurve", specifier = ">=0.6.0" },
+    { name = "ptmweave", specifier = ">=0.4.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "rich" },
+    { name = "tfopt", extras = ["viz"], specifier = ">=0.4.0" },
     { name = "tomlkit" },
 ]
 provides-extras = ["dev"]
 
 [package.metadata.requires-dev]
 docs = [{ name = "zensical", specifier = "==0.1.6" }]
-kits = [
-    { name = "kinopt", specifier = "==0.13.0" },
-    { name = "pydot" },
-    { name = "tfopt", specifier = "==0.3.3" },
-]
 
 [[package]]
 name = "phoskintime-ude"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "diffrax" },
@@ -1589,9 +1589,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "sbmlode" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f9/92/db00859f59f504f0a0ef471385d7b37f3dc1edd7a539103b8f5ab5022f4e/phoskintime_ude-0.1.1.tar.gz", hash = "sha256:572ae18db2c1ea3e4c1304639a5e39bbe99ab5766179061eade3dbb09e3af96d", size = 36876, upload-time = "2026-12-24T02:26:19.157Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/43/d2b2ddfaa8bf7392ba283cebbbbf2946faba0266a6cf6145b74e67a6b1ed/phoskintime_ude-0.2.0.tar.gz", hash = "sha256:943a8b27b3287bec34a5ea310e3b92132d192f238c7bf06f21ba060b6e823b3b", size = 39285, upload-time = "2026-12-24T12:29:55.904Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/a6/af1f77ea6003cf588b93169b5684977dea834fdf8a56de00c9318cc15609/phoskintime_ude-0.1.1-py3-none-any.whl", hash = "sha256:0a33ad92ab0566f7d4835bc128fd345688b8b1610a632940f6ec95c2bf74287f", size = 19451, upload-time = "2026-12-24T02:26:17.893Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/b0/25318b59b21509a02197e02378c5f41556180d05bd01bbb0b0516c3a6503/phoskintime_ude-0.2.0-py3-none-any.whl", hash = "sha256:0d9c93e6358c9e71b95dc3327ac2c9f30ab3b1a581b418a556e15ac49558b046", size = 20176, upload-time = "2026-12-24T12:29:54.782Z" },
 ]
 
 [[package]]
@@ -1758,22 +1758,22 @@ wheels = [
 
 [[package]]
 name = "ptmcurve"
-version = "0.5.1"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pandas" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/48/27/dbf447c786cb2973112e9c75039114a1263ff30708d5cc21dcd287c6de68/ptmcurve-0.5.1-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:21b05c847a07ee5c105144de1a0818d17c3ce670afc508d5365143313efaad11", size = 7139748, upload-time = "2026-12-24T03:37:03.649Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/74/4f4d7352014f1e008de24cb7101c8e4eeb25cdc7706607b5d8ad7d1ff8fa/ptmcurve-0.5.1-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:c5cb1e61d37f0f15c88deae932c8482f1992aad70e918a32a2ed99da748d06e0", size = 6446466, upload-time = "2026-12-24T03:37:05.452Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/84/46c9e7d3aa7bbb6e6dba886573600ac0889567e357a4051efe03deb47df4/ptmcurve-0.5.1-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:3cb2a90ded9606ce7425224e1e091a61d725d0684daa37ad74e76827f661a9e9", size = 7013715, upload-time = "2026-12-24T03:37:07.528Z" },
-    { url = "https://files.pythonhosted.org/packages/22/1d/17ed7dcda2a83a5b921e3cfcfeaafc7c31f87ea18625032c6862f6605d7e/ptmcurve-0.5.1-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:1f17cfa55c8277ccd880a1926c172e8bfc5c44d5e5c2261f1bdcc2cf6e420b5b", size = 7605542, upload-time = "2026-12-24T03:37:09.094Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/d5/8917dd01e8cbbbd5c3de742c4c029927592e652ba5720c334c47f2a2d6b2/ptmcurve-0.5.1-cp311-abi3-win_amd64.whl", hash = "sha256:bfc3f4626c9afa5712c50254fa74b71f4bd8b173d7c83bb8025740cc49f180fd", size = 7350532, upload-time = "2026-12-24T03:37:10.551Z" },
+    { url = "https://files.pythonhosted.org/packages/31/e8/d0c2fc083a0797d97001510d34261c76d62ba5b363bb8b936f409d984e76/ptmcurve-0.6.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:40a9ec61ae6e4e5e060675c39189a8244e7e6bf83ff2006b63be2e85a0c5f354", size = 7140124, upload-time = "2026-12-24T17:40:23.156Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/64/83d6d8b8cb07e3cb9cb6e3886412adbde1da26b9c67f86fd14008a2c4ca9/ptmcurve-0.6.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:8e9e953822918b43a2268fe065914ee73e54efe4f37f64f13822475857ee509f", size = 6443479, upload-time = "2026-12-24T17:40:24.897Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/c9/ef3c0801ee991ee573523d0861000a8b44d7e937ad9962b1458bd026e748/ptmcurve-0.6.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:501ccf5b17006eef0c1a0c5f980f4c427c4eea4057d96ee0d3a6833e942064c0", size = 6974072, upload-time = "2026-12-24T17:40:26.422Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/30/dd20a230e0964227abf1d98460efec335d803f305c1abd593af524e8a8a8/ptmcurve-0.6.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:785cce64069572d1fabdf79a8cb3b3a1b75767835fa234c6166d5a7eeca5dab2", size = 7518137, upload-time = "2026-12-24T17:40:27.993Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/7d/d8c53369716d4f0fa731c69c0e8fa3d02a500b7b1971fe1df8b03d556c73/ptmcurve-0.6.0-cp311-abi3-win_amd64.whl", hash = "sha256:2c41734745ed794c4701d055004092aa7b277244bce0bc4a2339292397d30c1c", size = 7350292, upload-time = "2026-12-24T17:40:29.395Z" },
 ]
 
 [[package]]
 name = "ptmweave"
-version = "0.3.1"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
@@ -1783,9 +1783,9 @@ dependencies = [
     { name = "pyarrow" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/80/e6/c519ed283ab117100b74f1488cf17bd0688daf104283e3833c3d47d55382/ptmweave-0.3.1.tar.gz", hash = "sha256:4aa231b04073020547ce102bc51c14f4ad82358c5b1e14de2fa7ab2ef6c539a7", size = 212334, upload-time = "2026-12-24T02:08:36.599Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ba/9f/d07b4a7f37e5c7334e4d6fdad4e1938816b1eb164a3b6b379adbb099a12f/ptmweave-0.4.0.tar.gz", hash = "sha256:46cf05082b5dbf5a7f791a5b2f3a457ddd2cf296544f0cf6142f542d7d844c95", size = 228084, upload-time = "2026-12-24T19:26:33.37Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6c/16/2bd5cb48b18a333b74d5bf72d674201e4f51909c2935c2738ca0a87956b3/ptmweave-0.3.1-py3-none-any.whl", hash = "sha256:29ef64f86915a1e17eb64b408a49aeac0803dfff034ce4777ce92c973a9cbd85", size = 72123, upload-time = "2026-12-24T02:08:35.565Z" },
+    { url = "https://files.pythonhosted.org/packages/05/26/33e3e231ea7ba7a9201ba8428519428ecd69302f024796496eefb37bcdff/ptmweave-0.4.0-py3-none-any.whl", hash = "sha256:d73c69b9a8b0ce0a3743798bebc7eef26ed0396c1908f1975b913fe322656fa8", size = 85583, upload-time = "2026-12-24T19:26:32.302Z" },
 ]
 
 [[package]]
@@ -2389,11 +2389,11 @@ wheels = [
 
 [[package]]
 name = "setuptools"
-version = "84.2.1"
+version = "80.10.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz", hash = "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc", size = 1230289, upload-time = "2026-10-20T19:01:37.742Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/95/faf61eb8363f26aa7e1d762267a8d602a1b26d4f3a1e758e92cb3cb8b054/setuptools-80.10.2.tar.gz", hash = "sha256:8b0e9d10c784bf7d262c4e5ec5d4ec94127ce206e8738f29a437945fbc219b70", size = 1200343, upload-time = "2026-01-25T22:38:17.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl", hash = "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2", size = 876263, upload-time = "2026-10-20T19:01:35.678Z" },
+    { url = "https://files.pythonhosted.org/packages/94/b8/f1f62a5e3c0ad2ff1d189590bfa4c46b4f3b6e49cef6f26c6ee4e575394d/setuptools-80.10.2-py3-none-any.whl", hash = "sha256:95b30ddfb717250edb492926c92b5221f7ef3fbcc2b07579bcd4a27da21d0173", size = 1064234, upload-time = "2026-01-25T22:38:15.216Z" },
 ]
 
 [[package]]
@@ -2500,7 +2500,7 @@ wheels = [
 
 [[package]]
 name = "tfopt"
-version = "0.3.3"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jax" },
@@ -2519,9 +2519,16 @@ dependencies = [
     { name = "seaborn" },
     { name = "xlsxwriter" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9c/03/c5a420f2d165cb7497bcf0b219b70c9f8d95e3e782678a3109625c9ce4b2/tfopt-0.3.3.tar.gz", hash = "sha256:0608fa446150601db946628331da4fd7e06bef6d56cd5bde7d3eafb949c9624f", size = 245165, upload-time = "2026-12-24T02:26:15.23Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e7/89/8aed4f4cf226b2a74c4eabc98b8ee721855b0360098f95621cc39051c5db/tfopt-0.4.0.tar.gz", hash = "sha256:4817434fa03d459678a1844efe4c850efbffe8915bab47e84500315858aeccab", size = 275487, upload-time = "2026-12-24T14:01:59.063Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/cd/8e26fc96bf520475cc6afc559d22582558dfbfa82cff53d79efa6450fe3c/tfopt-0.3.3-py3-none-any.whl", hash = "sha256:94dda51061d83446b77690eb1f464d428528d201053c1e4c234d9f77f5869bbe", size = 198746, upload-time = "2026-12-24T02:26:13.654Z" },
+    { url = "https://files.pythonhosted.org/packages/be/12/f3da0f7a8acb5e0b57675b3af1bf394d76a24d4b6af32587a9492cce94d4/tfopt-0.4.0-py3-none-any.whl", hash = "sha256:536e0ce3947378a2578e6dd69cd288747d90b323bb810ee05d96fd537f09d4c6", size = 220648, upload-time = "2026-12-24T14:01:57.744Z" },
+]
+
+[package.optional-dependencies]
+viz = [
+    { name = "gravis" },
+    { name = "pydot" },
+    { name = "setuptools" },
 ]
 
 [[package]]
