@@ -23,7 +23,7 @@ against a chronosptm checkout at `da033c8` with invented data on SQLite, its rea
 and `/visualize` (`tests/test_chronos_live.py`, `tests/test_etl_parity.py`; optional, skipped in CI). Not run by this kit:
 PostgreSQL, docker, the 1.1 migration, public mode on a real server, the frontend.
 
-## phoskintime 0.8.0, KinOpt 0.14.0, TFOpt 0.4.0, phoskintime-ude 0.2.0, ptmcurve 0.6.0, ptmweave 0.4.0
+## phoskintime 0.8.0, KinOpt 0.14.0, TFOpt 0.4.0, phoskintime-ude 0.2.0, ptmcurve 0.6.0, ptmweave 0.5.0
 
 The kit moved to these releases on 2026-12-24. All of them are dependencies now: the `kits` group and the
 `[tool.uv] override-dependencies` are gone, and pip installs them together. The kit's workarounds were removed:

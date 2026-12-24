@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "phoskintime-models"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fitted PhosKinTime models, each tied to the chronosptm data it was fitted to: registry, run cards, bundles."
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -21,7 +21,7 @@ classifiers = [
 ]
 requires-python = "==3.14.*"        # phoskintime 0.8.x requires exactly 3.14
 # tfopt[viz]: pydot for TFOpt's diagram (it also needs Graphviz's dot)
-dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.4.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt[viz]>=0.4.0"]
+dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.5.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt[viz]>=0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"

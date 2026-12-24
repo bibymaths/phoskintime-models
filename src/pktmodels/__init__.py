@@ -1,5 +1,5 @@
 """Fitted PhosKinTime models tied to ChronosPTM data, and `pktmodels.Study`: one study folder, raw files to a model."""
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["Study", "View"]
 
 

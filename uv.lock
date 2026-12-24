@@ -1525,7 +1525,7 @@ wheels = [
 
 [[package]]
 name = "phoskintime-models"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "kinopt" },
@@ -1562,7 +1562,7 @@ requires-dist = [
     { name = "phoskintime", specifier = "==0.8.0" },
     { name = "phoskintime-ude", specifier = ">=0.2.0" },
     { name = "ptmcurve", specifier = ">=0.6.0" },
-    { name = "ptmweave", specifier = ">=0.4.0" },
+    { name = "ptmweave", specifier = ">=0.5.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "rich" },
     { name = "tfopt", extras = ["viz"], specifier = ">=0.4.0" },
@@ -1773,7 +1773,7 @@ wheels = [
 
 [[package]]
 name = "ptmweave"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
@@ -1783,9 +1783,9 @@ dependencies = [
     { name = "pyarrow" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ba/9f/d07b4a7f37e5c7334e4d6fdad4e1938816b1eb164a3b6b379adbb099a12f/ptmweave-0.4.0.tar.gz", hash = "sha256:46cf05082b5dbf5a7f791a5b2f3a457ddd2cf296544f0cf6142f542d7d844c95", size = 228084, upload-time = "2026-12-24T19:26:33.37Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/e7/724e47046e986d8a542d12dbd2ac5cb4461eca2b5ef9ae24b3055fcd3d80/ptmweave-0.5.0.tar.gz", hash = "sha256:cd7f5c7e05395778fe7b8b5e15517b852ca53123f59d2cf034a4299859e4f7a7", size = 232210, upload-time = "2026-12-24T21:10:23.786Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/26/33e3e231ea7ba7a9201ba8428519428ecd69302f024796496eefb37bcdff/ptmweave-0.4.0-py3-none-any.whl", hash = "sha256:d73c69b9a8b0ce0a3743798bebc7eef26ed0396c1908f1975b913fe322656fa8", size = 85583, upload-time = "2026-12-24T19:26:32.302Z" },
+    { url = "https://files.pythonhosted.org/packages/56/29/0c9792632acce7027ee34222c364daa9138f47827ed7604ec15fef91e91f/ptmweave-0.5.0-py3-none-any.whl", hash = "sha256:2a4cc501ad459935a49ba929190fc258d64b3e26713a4ca4da087075dfd2b373", size = 90171, upload-time = "2026-12-24T21:10:22.669Z" },
 ]
 
 [[package]]

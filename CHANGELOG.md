@@ -1,10 +1,10 @@
 # Changelog
 All notable changes are listed here, newest first.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-24
 
-Works with phoskintime 0.7.6, ptmweave 0.3.1, ptmcurve 0.5.1, phoskintime-ude 0.1.1, KinOpt 0.13.0 and TFOpt 0.3.3, all
-from PyPI.
+Works with phoskintime 0.8.0, ptmweave 0.5.0, ptmcurve 0.6.0, phoskintime-ude 0.2.0, KinOpt 0.14.0 and TFOpt 0.4.0, all
+from PyPI and all dependencies.
 
 ### Added
 - `Study(..., show=True)`: every table and figure is shown where the code runs: rich tables in the terminal, VS Code's
@@ -13,21 +13,26 @@ from PyPI.
   cell's last line. `pkt-models page` serves a finished run's page again.
 - `examples/my_study.py` has `# %%` cells and `show=True`.
 - A session cache: a step's tables and figures are computed once until a step finishes or the data change.
+- Docs, "A full run" (`docs/run/`): `examples/my_study.py` line by line on the current releases: what each line
+  printed, returned and wrote; every figure and table each tool wrote; the report; the app; every file. Built by
+  `tools/build_run_page.py`; `tests/test_run_page.py` fails when the installed versions are not the page's.
+- The run card shows phoskintime 0.8.0's new records: a ptmcurve kinase drive (`labels.kinase_drive_input`, an input,
+  not observed; ids and origin only), the measured site chosen to drive a TF (`labels.tf_drive_sites`), assignment
+  delays (`mechanism.delays`), and an estimated `n_tf` under the parameters that were not fitted.
 
 ### Changed
 - Everything a Study saves goes to `.run/pktmodels/<run id>/` beside the script (ignored by git by itself; `latest`
   points at the newest); a relative path of `.save`, `report`, `export` and `bundle` is in it, an absolute one is kept.
 - Figures are saved at 1200 dpi (`dpi=` changes it); `Study.export` writes PDF (`figures="png"` or `"svg"`); the report
   embeds 300 dpi. `rich` is a dependency.
-- ptmcurve and phoskintime-ude are dependencies (they were optional). KinOpt and TFOpt are the `kits` group
-  (`uv sync --group kits`), not dependencies: KinOpt 0.13.0 declares pyarrow < 25 (KinOpt#30) and TFOpt 0.3.3
-  pandas < 3 (TFOpt#28), and phoskintime 0.7.6 needs pyarrow 26 and pandas 3. `[tool.uv] override-dependencies`
-  installs them together; only uv reads it, so a wheel requiring them would not install with pip. They move into the
-  dependencies when releases fix those bounds. In that one environment their CLIs pass the guide's check and their
-  own test suites fail nothing that does not fail in their declared environments, except TFOpt's `fill_gaps`
-  path on pandas 3 (on TFOpt#28; GAPS W-8). pydot (TFOpt's diagram) is in the group; CI installs Graphviz.
-- phoskintime 0.7.6 (was 0.7.2), pinned exactly. On 0.7.6 a mechanism of a family of its own needs a start value per
-  parameter: the guide's `primed_site.toml` takes those of phoskintime's own example (GAPS P-25).
+- Every tool is a dependency: ptmweave, ptmcurve, phoskintime-ude, KinOpt and TFOpt (`tfopt[viz]`: pydot for its
+  diagram; Graphviz's `dot` is a system package). pip installs them together; no uv override is needed.
+- phoskintime 0.8.0 (0.1.0 had 0.7.1), pinned exactly. Since 0.7.6 a mechanism of a family of its own needs a start value
+  per parameter: the guide's `primed_site.toml` takes those of phoskintime's own example (GAPS P-25). The guide's
+  model without data gives its planned grids as `build_model(..., time_points=)` and no priors file (P-24, P-26).
+- `register` reads phoskintime 0.8.0's counts-only records of left-out edges in a by-reference bundle
+  (`{n_edges, regulators}`, P-16): the card counts `n_edges`, and only a list of edges blocks publishing.
+- `study.data.plot()`: measured values in teal, missing in light grey, a legend, one cell per value, replicates named.
 - `build` writes one study folder for `phoskintime.study` (config, mechanism, `data.xlsx`, `network/`) from the run spec,
   and checks it. The text edits of the project template are gone.
 - `fetch` writes `data.xlsx` (named time columns, `meta`, `conditions`) with canonical ptmweave ids, and `long.csv` for
@@ -41,9 +46,9 @@ from PyPI.
   PhosKinTime, phoskintime-ude) and adds no science. Every result is a `View` with `.table()`, `.plot()`, `.save()`,
   `.summary()`; names such as "STAT5A Y694" are resolved through the study's `ids.csv`; a finished step is skipped
   when the sha256 of what it read and its settings are unchanged. `tools/run_my_study.py --real` (in CI) runs the example
-  top to bottom on the released tools: ptmcurve smooths, KinOpt, TFOpt and PhosKinTime fit the invented data. It
-  keeps stand-ins for ptmweave's `build`, which downloads its sources, and for phoskintime-ude, which cannot yet read
-  a likelihood run (GAPS U-1), and it does not serve `study.explore()` (it serves until Ctrl+C). The tests and
+  top to bottom on the released tools: ptmcurve smooths, KinOpt, TFOpt and PhosKinTime fit the invented data and
+  phoskintime-ude trains on it. It keeps a stand-in for ptmweave's `build`, which downloads its sources, and it does
+  not serve `study.explore()` (it serves until Ctrl+C). The tests and
   `run_my_study.py` without `--real` use stand-ins (`tests/standins.py`). The CLI is unchanged.
 - `study.model.fit(priors="priors_likelihood.toml")`: a file name is the study folder's file, else the one PhosKinTime
   ships; one that is both is refused (GAPS P-23). Other keywords are runner options, checked against the runner's own
@@ -52,12 +57,6 @@ from PyPI.
 - `study.data.add("conditions", file)`: the study's conditions sheet, columns checked against `study init`'s.
   `data.add` of an instrument file keeps it (`sources/<layer>.instrument.*`), and `study.curves` reads it with its
   design, as ptmcurve's `entities` and `smooth` need.
-- KinOpt and TFOpt fits run with `tools.workers_without_the_script()`: TFOpt's `spawn` pool ran a plain script
-  again from the top in every worker (GAPS W-9).
-- `pktmodels.pkt.sensitivity_name`: until a phoskintime release fixes it (GAPS P-27), `study.model.sensitivity` finds
-  a site in the per-observable table, whose ids end in `__<reduction>`.
-- `pktmodels.pkt.use_run_config(run)`: until a phoskintime release fixes it (GAPS P-21), reading a finished run again
-  (`study.model.equations`, the exports, the lab) selects the config the run was made with (its `command.txt`).
 - The example's raw files: `sites.txt` has MaxQuant's columns (values unchanged), `protein.csv` a 5 min point (the
   kinase's drive is needed at every phospho time), `rna.csv` times inside the phospho grid (0–1 h; TFOpt does not
   extrapolate, GAPS W-10), `conditions.csv` the IL2 condition (all invented).
@@ -69,14 +68,11 @@ from PyPI.
 - `study.data.add(..., baseline=0 | "first")`: the baseline is the user's choice of PhosKinTime's two forms; the meta
   row is read by `phoskintime.study.convert.resolve` before anything is written, so intensities without a baseline are
   refused with PhosKinTime's own message.
-- `pktmodels.pkt.plan_grids(folder, protein=...)`: until a phoskintime release fixes phoskintime#118 (GAPS P-24), a
-  model without data gets its planned observation grids (phoskintime's own config.toml with only
-  `[networkmodel.timepoints]` set). The guide's "A model without data" uses it.
 - A guide to the whole ecosystem (`docs/guide/`): from a paper to results with one script or notebook (`examples/guide/`). Its fits,
   notebook and examples are run by the tests.
 - `fetch` reads protein and mRNA series and replicates (ChronosPTM API 1.2), and writes `ids_input.csv` and `ids.csv`.
 - Bundle schema 1.7; the run card lists latent TFs, declared-drive sites and start values that were moved into their bounds.
-- `tools/check_guide_tools.py` in CI: the released KinOpt (0.13.0) and TFOpt (0.3.3) on the guide's study.
+- `tools/check_guide_tools.py` in CI: the released KinOpt (0.14.0) and TFOpt (0.4.0) on the guide's study.
 - A note on scaling out with Nextflow (`docs/SCALING.md`); nothing is built.
 - Several kinases and conditions in one study.
 - Network from `ptmweave build` or a folder; its licences and hashes on the card; `--public` follows its terms.
