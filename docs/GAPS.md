@@ -28,7 +28,7 @@ PostgreSQL, docker, the 1.1 migration, public mode on a real server, the fronten
 Checked on 2026-12-24 when the kit moved from 0.7.2 to 0.7.6 (PyPI), by running the guide's examples and
 `examples/my_study.py` on invented data.
 
-**P-27 (0.7.6): `Model.sensitivity(site)` cannot find a site in the run's own per-observable table.**
+**P-27 (0.7.6, [phoskintime#118](https://github.com/bibymaths/phoskintime/issues/118#issuecomment-8027371015)): `Model.sensitivity(site)` cannot find a site in the run's own per-observable table.**
 `sensitivity_indices_by_observable.csv` names its observables `<state>__<reduction>` (`X_P42229_Y_694__mean`,
 `sim.sensitivity.scalar_observables`), but `Model.sensitivity(site)` (and `plot_sensitivity`) matches only the id
 itself or an id ending in `_<site>`, so every site raises KeyError (found by `examples/my_study.py` on the released
@@ -102,7 +102,7 @@ Found on 2026-12-24 by running `examples/my_study.py` on the released tools (`to
 | W-9 | TFOpt fits its starts in a `spawn` pool, which runs the main script again in every worker: a plain script (no `if __name__ == "__main__":`) ran again from the top in each one. | `tools.workers_without_the_script()` around the KinOpt and TFOpt fits: the workers start as from a notebook. |
 | W-10 | TFOpt puts each TF's protein series on the mRNA times and does not extrapolate ("RNA times outside the MS grid cannot be interpolated"). | TFOpt's rule. The example's invented mRNA times were moved inside its phospho grid (0–1 h). |
 | W-11 | TFOpt's diagram needs pydot and Graphviz's `dot`; TFOpt declares neither. | pydot is in the `kits` group; CI installs Graphviz. |
-| U-1 | phoskintime-ude 0.1.1 cannot compile a run fitted with an estimated-noise likelihood: phoskintime writes `noiseFormula = sigma_<layer>` (`exchange/petab.py` `noise_columns`), a PEtab parameter, and phoskintime-ude assigns the noise formula in the SBML, where `sigma_<layer>` has no symbol (sbmlode: "The identifier 'sigma_protein' has no symbol"). It does build on a `linear_fc_mse` run (numeric noise). | `study.gaps` fails on the example's `log_fc_gaussian` run; `run_my_study.py --real` keeps a stand-in for phoskintime-ude. Proposed: take a noise parameter's value from the PEtab parameters table (the fitted value, as the other parameters). |
+| U-1 | ([phoskintime-ude#72](https://github.com/bibymaths/phoskintime-ude/issues/72)) phoskintime-ude 0.1.1 cannot compile a run fitted with an estimated-noise likelihood: phoskintime writes `noiseFormula = sigma_<layer>` (`exchange/petab.py` `noise_columns`), a PEtab parameter, and phoskintime-ude assigns the noise formula in the SBML, where `sigma_<layer>` has no symbol (sbmlode: "The identifier 'sigma_protein' has no symbol"). It does build on a `linear_fc_mse` run (numeric noise). | `study.gaps` fails on the example's `log_fc_gaussian` run; `run_my_study.py --real` keeps a stand-in for phoskintime-ude. Proposed: take a noise parameter's value from the PEtab parameters table (the fitted value, as the other parameters). |
 
 ## ptmweave 0.3.0, ptmlink 0.2.0, KinOpt 0.12.1, TFOpt 0.3.2, ptmcurve 0.5.0
 
