@@ -1,7 +1,8 @@
 """From raw files to a tested model, one plain line per step (docs/python.md).
 
-Run it in a folder that has `raw/` (examples/raw holds invented files). In CI it runs top to bottom on stand-ins of
-the tools' Python classes until they are released (tools/run_my_study.py); the numbers it prints there are not fits.
+Run it in a folder that has `raw/` (examples/raw holds invented files). CI runs it top to bottom twice
+(tools/run_my_study.py): on stand-ins of the tools' Python classes, whose numbers are not fits, and on the released
+tools, fitting the invented data (a stand-in only for ptmweave's build, which downloads its sources).
 """
 from pktmodels import Study
 

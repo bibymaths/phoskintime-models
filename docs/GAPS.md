@@ -23,6 +23,29 @@ against a chronosptm checkout at `da033c8` with invented data on SQLite, its rea
 and `/visualize` (`tests/test_chronos_live.py`, `tests/test_etl_parity.py`; optional, skipped in CI). Not run by this kit:
 PostgreSQL, docker, the 1.1 migration, public mode on a real server, the frontend.
 
+## phoskintime 0.8.0, KinOpt 0.14.0, TFOpt 0.4.0, phoskintime-ude 0.2.0, ptmcurve 0.6.0, ptmweave 0.4.0
+
+The kit moved to these releases on 2026-12-24. All of them are dependencies now: the `kits` group and the
+`[tool.uv] override-dependencies` are gone, and pip installs them together. The kit's workarounds were removed:
+
+| id | fixed in | removed from the kit |
+|---|---|---|
+| P-21 | phoskintime 0.8.0: `api.run_config_of(run)`, applied by the exports and the app | `pkt.use_run_config` |
+| P-24 | phoskintime 0.8.0: `build_model(..., time_points={...})` | `pkt.plan_grids`; the guide's "A model without data" gives `time_points=` |
+| P-26 | phoskintime 0.8.0: the default priors file of a prior draw is found | the guide's `priors=shipped_file(...)` |
+| P-27 | phoskintime 0.8.0: `Model.sensitivity(site, reduction=None)` matches `<site>__<reduction>` | `pkt.sensitivity_name` |
+| W-8 | KinOpt 0.14.0 and TFOpt 0.4.0 declare bounds that admit pandas 3 and pyarrow 26 | the `kits` group and the uv overrides |
+| W-9 | TFOpt 0.4.0 hides the main script from its spawn workers itself | `tools.workers_without_the_script` |
+| W-11 | TFOpt 0.4.0's `viz` extra declares pydot | the kit depends on `tfopt[viz]`; Graphviz's `dot` is still a system package |
+| U-1 | phoskintime-ude 0.2.0 | the phoskintime-ude stand-in of `run_my_study.py --real` |
+
+P-16 changed shape: in a by-reference bundle, phoskintime 0.8.0 records left-out edges as `{"n_edges", "regulators"}`
+only. `register` counts `n_edges`, and only an edge list blocks publishing. The run card also shows 0.8.0's new
+records: a ptmcurve kinase drive (an input, not observed; ids and origin only), the measured site chosen to drive a TF
+(#85), assignment delays, and an estimated `n_tf` under the parameters that were not fitted.
+
+Not rechecked on 0.8.0: P-8, P-9/P-13, P-10, P-12, P-15, P-22 and W-10 below.
+
 ## phoskintime 0.7.6
 
 Checked on 2026-12-24 when the kit moved from 0.7.2 to 0.7.6 (PyPI), by running the guide's examples and

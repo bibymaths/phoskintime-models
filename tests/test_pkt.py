@@ -21,12 +21,13 @@ def build(folder, time_points):
     (folder / "mechanism.toml").write_text(Path(pkt.api().presets()["distributive"]).read_text() + DRIVE)
     edges = pd.DataFrame({"protein": ["P1", "P1"], "psite": ["Y_10", "S_20"], "kinase": "K1", "alpha": 1.0})
     return pkt.api().build_model(folder / "mechanism.toml", edges, kinase_source="user", draw_from_prior=True,
-                                 seed=1, priors=pkt.shipped_file("priors_lognormal.toml"), time_points=time_points,
+                                 seed=1, time_points=time_points,
                                  parameters={"tf_scale": 1.0}, provenance={"tf_scale": "placeholder"})
 
 
 def test_a_model_without_data_builds_on_the_planned_grids(tmp_path, monkeypatch):
-    """The guide's "A model without data": no config is selected or written, the grids are an argument."""
+    """The guide's "A model without data": no config is selected or written, the grids are an argument, and the
+    default priors file is found (P-26)."""
     monkeypatch.chdir(tmp_path)
     assert len(build(tmp_path, PLANNED).parameters) > 0
     assert not (tmp_path / "config.toml").exists()
