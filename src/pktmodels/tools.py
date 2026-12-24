@@ -16,7 +16,7 @@ TOOLS = {
     "phoskintime": "phoskintime (the release with phoskintime.Model)",
     "ptmweave": "ptmweave >= 0.3.1",
     "ptmcurve": "ptmcurve (pip install ptmcurve: the Python package of the ptmcurve crate)",
-    "kinopt": "kinopt (the release with kinopt.KinOpt)",
+    "kinopt": "kinopt >= 0.13.0",
     "tfopt": "tfopt >= 0.3.3",
     "phoskintime_ude": "phoskintime-ude >= 0.1.1",
 }
