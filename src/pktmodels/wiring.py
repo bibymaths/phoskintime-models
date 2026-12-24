@@ -125,10 +125,11 @@ def _wire(part, entry):
     if entry.kind == "table":
         table = lambda **kw: _value(part, entry, **kw)   # noqa: E731
         plot = (lambda first=None, **kw: _draw(part, entry, table, first, **kw)) if entry.plot else None
-        return study.view(name, table=table, plot=plot)
+        return study.view(name, owner=part, table=table, plot=plot)
     if entry.kind == "of":
         member = _member(part, entry)
-        return lambda who: study.view(f"{name} of {who}", table=lambda: member(_translate(study, entry.arg, who)))
+        return lambda who: study.view(f"{name} of {who}", owner=part,
+                                      table=lambda: member(_translate(study, entry.arg, who)))
     if entry.kind == "tables":
         def pick(name=None):
             got = _value(part, entry)
@@ -136,12 +137,12 @@ def _wire(part, entry):
             if which not in got:
                 raise KeyError(f"{entry.part}.{entry.name}: no table {which!r}; it has {list(got)}")
             return got[which]
-        view = study.view(name, table=pick, summary=lambda: f"{name}: tables {', '.join(_value(part, entry))}; "
+        view = study.view(name, owner=part, table=pick, summary=lambda: f"{name}: tables {', '.join(_value(part, entry))}; "
                           ".table(name=...) picks one")
         view.tables = lambda: _value(part, entry)
         return view
     if entry.kind == "figure":
-        return study.view(name, plot=lambda **kw: _member(part, entry)(**kw))
+        return study.view(name, owner=part, plot=lambda **kw: _member(part, entry)(**kw))
     if entry.kind == "call":
         def call(*args, **kw):
             member = _member(part, entry)

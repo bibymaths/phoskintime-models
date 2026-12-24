@@ -104,6 +104,7 @@ class Study:
         self.names = Names(self.root)
         self.steps = S.Steps(self.root, say=say)
         self.shown: list[tuple[str, str, object]] = []      # (kind, name, table or figure) of this session
+        self._cache: dict = {}                               # Study.view(owner=...): the session cache
         self.data, self.curves, self.network = Data(self), Curves(self), Network(self)
         self.kinases, self.tfs, self.model, self.gaps = Kinases(self), TFs(self), Model(self), Gaps(self)
 
@@ -116,10 +117,26 @@ class Study:
         return st.get("name") or self.root.name
 
     # ---- shared --------------------------------------------------------------------------------------------------
-    def view(self, name: str, **parts) -> View:
-        """A View whose tables and figures this session's report collects."""
+    def view(self, name: str, *, owner=None, **parts) -> View:
+        """A View whose tables and figures this session's report collects. With an `owner` (a step), they are
+        computed once and kept until a file of `owner._fingerprint_files()` changes (a step finished, new data)."""
+        cache = (lambda kind, args, options, compute: self._cached(owner, name, kind, args, options, compute)) \
+            if owner is not None else None
         return View(name, on_figure=lambda n, f: self.shown.append(("figure", n, f)),
-                    on_table=lambda n, t: self.shown.append(("table", n, t)), run=self.run, **parts)
+                    on_table=lambda n, t: self.shown.append(("table", n, t)), run=self.run, cache=cache, **parts)
+
+    def _cached(self, owner, name, kind, args, options, compute):
+        stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else None
+                      for p in map(Path, owner._fingerprint_files()))
+        key = (id(owner), name, kind, args, tuple(sorted(options.items())), stamp)
+        try:
+            hash(key)
+        except TypeError:                                    # an argument that cannot be a key: not kept
+            return compute()
+        if key not in self._cache:
+            self._cache[key] = compute()
+        got = self._cache[key]
+        return got.copy() if isinstance(got, pd.DataFrame) else got
 
     def resolve(self, name, kind: str | None = None) -> str:
         """The canonical id of a name ("STAT5A Y694", "JAK1", "P42229-Y-694-phospho"); `names.Names.resolve`."""
@@ -428,7 +445,7 @@ class Data(Registered, ViewMixin):
         return fig
 
     def _view(self) -> View:
-        return self.study.view("data coverage", table=self.coverage, plot=self._coverage_figure)
+        return self._v("data coverage", table=self.coverage, plot=self._coverage_figure)
 
 
 # ==== curves (ptmcurve) ==============================================================================================
@@ -551,14 +568,14 @@ class Curves(Registered, ViewMixin):
         return fig
 
     def _view(self) -> View:
-        return self.study.view("curves", table=lambda site=None: self._rows(self.bundle.curves, site),
+        return self._v("curves", table=lambda site=None: self._rows(self.bundle.curves, site),
                                plot=lambda site=None: self._draw(site, "mean", "sd", "posterior mean ± sd", True))
 
     @property
     def velocity(self) -> View:
         """`velocity_mean` and `velocity_sd` of the curves (`curves.csv`)."""
         cols = ["site_id", "condition", "time", "velocity_mean", "velocity_sd"]
-        return self.study.view("velocity", table=lambda site=None: self._rows(self.bundle.curves, site)[cols],
+        return self._v("velocity", table=lambda site=None: self._rows(self.bundle.curves, site)[cols],
                                plot=lambda site=None: self._draw(site, "velocity_mean", "velocity_sd",
                                                                  "velocity (per min) ± sd", False))
 
@@ -569,15 +586,15 @@ class Curves(Registered, ViewMixin):
             if stats is None:
                 raise NotForThis("the bundle has no statistics (stats.csv); fit without no_stats=True")
             return stats[stats["q_mod_f"] <= q].sort_values("q_mod_f").reset_index(drop=True)
-        return self.study.view(f"series changing (q_mod_f <= {q:g})", table=table)
+        return self._v(f"series changing (q_mod_f <= {q:g})", table=table)
 
     @property
     def series(self) -> View:
-        return self.study.view("series", table=lambda: self.bundle.series)
+        return self._v("series", table=lambda: self.bundle.series)
 
     @property
     def observations(self) -> View:
-        return self.study.view("observations", table=lambda: self.bundle.observations)
+        return self._v("observations", table=lambda: self.bundle.observations)
 
     @property
     def contrasts(self) -> View:
@@ -585,7 +602,7 @@ class Curves(Registered, ViewMixin):
             if self.bundle.contrasts is None:
                 raise NotForThis("the bundle has no contrasts (contrasts.csv); fit without no_stats=True")
             return self.bundle.contrasts
-        return self.study.view("contrasts", table=table)
+        return self._v("contrasts", table=table)
 
 
 # ==== network (ptmweave) =============================================================================================
@@ -651,17 +668,17 @@ class Network(Registered, ViewMixin):
         return self
 
     def _view(self) -> View:
-        return self.study.view("network", table=lambda: self.net.edges, plot=lambda **kw: self.net.plot(**kw),
+        return self._v("network", table=lambda: self.net.edges, plot=lambda **kw: self.net.plot(**kw),
                                summary=lambda: self.net.summary(print_it=False))
 
     @property
     def nodes(self) -> View:
-        return self.study.view("network nodes", table=lambda: self.net.nodes)
+        return self._v("network nodes", table=lambda: self.net.nodes)
 
     def regulators(self, name) -> View:
         """The edges into one site or protein, strongest evidence first (`Network.regulators`)."""
         tools.get("ptmweave", "Network.regulators")
-        return self.study.view(f"regulators of {name}", table=lambda: self.net.regulators(self.study.resolve(name)))
+        return self._v(f"regulators of {name}", table=lambda: self.net.regulators(self.study.resolve(name)))
 
     def around(self, name, depth: int = 1) -> View:
         """The neighbourhood of one entity, a new network (`Network.around`), drawn by ptmweave's `.plot()`."""
@@ -672,7 +689,7 @@ class Network(Registered, ViewMixin):
             if not sub:
                 sub.append(self.net.around(self.study.resolve(name), depth=depth))
             return sub[0]
-        view = self.study.view(f"network around {name} (depth {depth})", table=lambda: net().edges,
+        view = self._v(f"network around {name} (depth {depth})", table=lambda: net().edges,
                                plot=lambda **kw: net().plot(**kw), summary=lambda: net().summary(print_it=False))
         view.network = net
         return view
@@ -733,24 +750,24 @@ class Kinases(_Tool):
 
     @property
     def activity(self) -> View:
-        return self.study.view("kinase activity", table=lambda: self.obj.activity(),
+        return self._v("kinase activity", table=lambda: self.obj.activity(),
                                plot=lambda top=10: self.obj.plot_activity(top=top))
 
     @property
     def contributions(self) -> View:
         def canonical(site):
             return None if site is None else self.study.resolve(site, "site")
-        return self.study.view("kinase contributions", table=lambda site=None: self.obj.contributions(canonical(site)),
+        return self._v("kinase contributions", table=lambda site=None: self.obj.contributions(canonical(site)),
                                plot=lambda site: self.obj.plot_contributions(canonical(site)))
 
     @property
     def knockouts(self) -> View:
-        return self.study.view("kinase knockouts", table=lambda: self.obj.knockouts(),
+        return self._v("kinase knockouts", table=lambda: self.obj.knockouts(),
                                plot=lambda: self.obj.plot_knockouts())
 
     @property
     def fragile(self) -> View:
-        return self.study.view("fragile targets", table=lambda: self.obj.fragile())
+        return self._v("fragile targets", table=lambda: self.obj.fragile())
 
     def _view(self) -> View:
         return self.activity
@@ -763,21 +780,21 @@ class TFs(_Tool):
 
     @property
     def load(self) -> View:
-        return self.study.view("TF load", table=lambda: self.obj.load(), plot=lambda top=10: self.obj.plot_load(top=top))
+        return self._v("TF load", table=lambda: self.obj.load(), plot=lambda top=10: self.obj.plot_load(top=top))
 
     @property
     def contributions(self) -> View:
         def canonical(target):
             return None if target is None else self.study.resolve(target, "protein")
-        return self.study.view("TF contributions", table=lambda target=None: self.obj.contributions(canonical(target)))
+        return self._v("TF contributions", table=lambda target=None: self.obj.contributions(canonical(target)))
 
     @property
     def knockouts(self) -> View:
-        return self.study.view("TF knockouts", table=lambda: self.obj.knockouts())
+        return self._v("TF knockouts", table=lambda: self.obj.knockouts())
 
     @property
     def diagram(self) -> View:
-        return self.study.view("TF diagram", plot=lambda **kw: self.obj.plot_diagram(**kw))
+        return self._v("TF diagram", plot=lambda **kw: self.obj.plot_diagram(**kw))
 
     def _view(self) -> View:
         return self.load
@@ -820,7 +837,7 @@ class Model(Registered, ViewMixin):
 
     def explain(self) -> View:
         """The mechanism in words (`api.explain_mechanism`); needs no fit."""
-        return self.study.view("mechanism", text=lambda: self.m.explain())
+        return self._v("mechanism", text=lambda: self.m.explain())
 
     def fit(self, likelihood: str | None = None, posterior: str | None = None, priors=None, again: bool = False,
             **settings) -> "Model":
@@ -846,6 +863,9 @@ class Model(Registered, ViewMixin):
         steps.done("model", reads, rec, [self.run_dir])
         say(f"{self.label}: {self.run_dir}")
         return self
+
+    def _fingerprint_files(self) -> list[Path]:
+        return [self.folder / ".pktmodels" / "steps.json", self.study.root / "data.xlsx"]
 
     def _priors(self, priors):
         """A priors file name as one path: the study folder's, else PhosKinTime's own; both: refused (P-23)."""
@@ -877,7 +897,7 @@ class Model(Registered, ViewMixin):
         return self.m.plot_fit(layer=layer if layer is not None or not psite else None, site=psite or protein)
 
     def _view(self) -> View:
-        return self.study.view("model fit", table=lambda: self.m.trajectories(), plot=self._fit_figure)
+        return self._v("model fit", table=lambda: self.m.trajectories(), plot=self._fit_figure)
 
     @property
     def trajectories(self) -> View:
@@ -886,12 +906,12 @@ class Model(Registered, ViewMixin):
     @property
     def equations(self) -> View:
         """The ODEs as Markdown, as the standards export writes equations.md."""
-        return self.study.view("equations", text=lambda: self.m.equations())
+        return self._v("equations", text=lambda: self.m.equations())
 
     @property
     def parameters(self) -> View:
         """The fitted parameters with their provenance."""
-        return self.study.view("parameters", table=lambda: self.m.parameters())
+        return self._v("parameters", table=lambda: self.m.parameters())
 
     def _observable(self, site):
         if site is None:
@@ -902,7 +922,7 @@ class Model(Registered, ViewMixin):
     @property
     def sensitivity(self) -> View:
         """Morris indices: run-wide, or of one site's observable (`X_<protein>_<psite>`)."""
-        return self.study.view("sensitivity", table=lambda site=None: self.m.sensitivity(self._sensitivity_site(site)),
+        return self._v("sensitivity", table=lambda site=None: self.m.sensitivity(self._sensitivity_site(site)),
                                plot=lambda site=None, top=15: self.m.plot_sensitivity(self._sensitivity_site(site),
                                                                                        top=top))
 
@@ -914,7 +934,7 @@ class Model(Registered, ViewMixin):
 
     @property
     def steady_state(self) -> View:
-        return self.study.view("steady state", table=lambda: self.m.steady_state())
+        return self._v("steady state", table=lambda: self.m.steady_state())
 
     def tables(self) -> dict:
         return self.m.tables()
@@ -1209,7 +1229,7 @@ class Gaps(Registered, ViewMixin):
         return self.result
 
     def _view(self) -> View:
-        return self.study.view("model gaps", table=lambda: self._result().reactions,
+        return self._v("model gaps", table=lambda: self._result().reactions,
                                plot=lambda top=10: self._result().figure(top=top),
                                summary=lambda: "gaps: " + ", ".join(f"{k}={v}" for k, v in self._result().summary.items()))
 

@@ -36,11 +36,13 @@ class View:
         on_figure: called with each figure `.plot()` returns (the Study collects them for its report).
         on_table: called with (name, DataFrame) for each table `.table()` returns.
         run: the study's `runs.Run`; `.save` writes a relative path under it (else as given).
+        cache: called as `cache(kind, args, options, compute)` for each table and figure; the Study's session cache
+            (`Study.view(owner=...)`). None: computed each time.
     """
 
     def __init__(self, name: str, *, table=None, plot=None, text=None, summary=None, on_figure=None, on_table=None,
-                 run=None):
-        self.name, self._run = name, run
+                 run=None, cache=None):
+        self.name, self._run, self._cache = name, run, cache
         self._table, self._plot, self._text, self._summary = table, plot, text, summary
         self._on_figure, self._on_table = on_figure, on_table
 
@@ -51,6 +53,12 @@ class View:
     def __str__(self) -> str:
         return self.text() if self._text is not None else repr(self)
 
+    def _get(self, kind: str, compute, args=(), options=None):
+        options = options or {}
+        if self._cache is None:
+            return compute(*args, **options)
+        return self._cache(kind, args, options, lambda: compute(*args, **options))
+
     def _has(self) -> str:
         words = [w for w, f in (("a table", self._table), ("a figure", self._plot), ("a text", self._text)) if f]
         return " and ".join(words) or "nothing"
@@ -60,7 +68,7 @@ class View:
         """The table as a pandas DataFrame; `top`: its first rows only (the tool's order is kept)."""
         if self._table is None:
             raise NotForThis(f"{self.name} is {self._has()}, not a table; use .plot() or .save()")
-        df = self._table(**options)
+        df = self._get("table", self._table, (), options)
         if self._on_table is not None:
             self._on_table(self.name, df)
         return df if top is None else df.head(int(top))
@@ -69,7 +77,7 @@ class View:
         """The figure as a matplotlib Figure (made without pyplot; nothing is shown)."""
         if self._plot is None:
             raise NotForThis(f"{self.name} is {self._has()}, not a figure; use .table() or .save()")
-        fig = self._plot(*args, **options)
+        fig = self._get("plot", self._plot, args, options)
         if self._on_figure is not None:
             self._on_figure(self.name, fig)
         return fig
@@ -85,7 +93,7 @@ class View:
         if self._summary is not None:
             text = self._summary()
         elif self._table is not None:
-            df = self._table()
+            df = self._get("table", self._table)
             text = f"{self.name}: {len(df)} rows, {df.shape[1]} columns ({', '.join(map(str, df.columns[:8]))}" \
                    f"{', ...' if df.shape[1] > 8 else ''})"
         elif self._text is not None:
@@ -135,6 +143,14 @@ class View:
 
 class ViewMixin:
     """A step of a Study answers the four words with its main View (`_view()`)."""
+
+    def _v(self, name: str, **parts) -> View:
+        """A View of this step: the Study's session cache keeps its tables and figures (`Study.view`)."""
+        return self.study.view(name, owner=self, **parts)
+
+    def _fingerprint_files(self) -> list[Path]:
+        """The files whose change means "compute again": the step record and the data."""
+        return [self.study.root / ".pktmodels" / "steps.json", self.study.root / "data.xlsx"]
 
     def _view(self) -> View:  # pragma: no cover - every step defines it
         raise NotImplementedError
