@@ -236,12 +236,43 @@ def _latent_tfs(man: dict) -> dict | None:
     return {"label": rec.get("label", "unobserved (latent)"), "tfs": sorted(rec.get("tfs") or {})} if rec else None
 
 
+#: metadata.json records of left-out edges (P-16): a list of the edges, or, in a by-reference bundle of phoskintime
+#: 0.8.0, only their count and regulator ids ({"n_edges": int, "regulators": [ids]}), which holds no edge
+EDGE_RECORDS = (("regulators", "dropped_edges"), ("regulators", "kinases_without_data", "dropped_edges"),
+                ("regulators", "zero_weight_edges", "kinase"), ("regulators", "zero_weight_edges", "tf"),
+                ("regulators", "negative_kinase_weights", "edges"),
+                ("regulators", "negative_kinase_weights", "kept_at_zero"),
+                ("inputs_report", "kinases_without_data", "dropped_edges"),
+                ("inputs_report", "kinopt_kinase_fallback", "only_kinopt"),
+                ("inputs_report", "kinopt_kinase_fallback", "only_phoskintime"),
+                ("inputs_report", "kinopt_kinase_fallback", "expected"),
+                ("inputs_report", "tfopt_tf_edges", "only_tfopt"), ("inputs_report", "tfopt_tf_edges", "only_phoskintime"))
+
+
+def n_edges(record) -> int:
+    """How many edges a P-16 record counts: `n_edges` of the counts-only dict, else the length of the edge list."""
+    if isinstance(record, dict):
+        return int(record.get("n_edges") or 0)
+    return len(record or [])
+
+
+def _lists_edges(md: dict) -> bool:
+    """Whether metadata.json lists any edge (a non-empty list in one of EDGE_RECORDS; a counts-only dict lists none)."""
+    for path in EDGE_RECORDS:
+        value = md
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        if isinstance(value, list) and value:
+            return True
+    return False
+
+
 def _dropped_kinases(md: dict) -> dict | None:
     """Ids and counts only: the card is published, and the list of lost edges is part of the network."""
     d = (md.get("regulators") or {}).get("kinases_without_data") or {}
     if not (d.get("kinases") or d.get("kinases_sites_only")):
         return None
-    return {"kinases": d.get("kinases") or [], "phosphosite_data_only_no_drive": d.get("kinases_sites_only") or [], "n_edges_dropped": len(d.get("dropped_edges") or []),
+    return {"kinases": d.get("kinases") or [], "phosphosite_data_only_no_drive": d.get("kinases_sites_only") or [], "n_edges_dropped": n_edges(d.get("dropped_edges")),
             "n_sites_without_any_kinase": len(d.get("sites_without_any_kinase") or [])}
 
 
@@ -266,9 +297,7 @@ def edges_in_bundle(bundle: Path) -> list[str]:
         if tables or inputs:
             found.append(name)
         elif name == "provenance/metadata.json":
-            md = json.loads(body)
-            regulators = md.get("regulators") or {}
-            if regulators.get("dropped_edges") or (regulators.get("kinases_without_data") or {}).get("dropped_edges"):
+            if _lists_edges(json.loads(body)):
                 found.append(name)
     return sorted(found)
 
