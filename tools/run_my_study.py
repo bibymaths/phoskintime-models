@@ -31,6 +31,8 @@ def main(argv=None) -> int:
         shutil.copy(ROOT / "examples" / name, work / name)
     os.environ.setdefault("MPLBACKEND", "Agg")
     os.environ["PKTMODELS_MAPPING"] = str(work / "raw" / "mapping.csv")
+    os.environ["PKTMODELS_RUN_DIR"] = str(work)            # what the script saves: work/.run/pktmodels/<run id>/
+    os.environ.setdefault("PKTMODELS_SHOW", "0")           # unattended: nothing shown unless asked for
     sys.path.insert(0, str(ROOT / "tests"))
     import standins
     standins.install(standins.NOT_RELEASED_HERE if real else None)
@@ -49,8 +51,9 @@ def main(argv=None) -> int:
     print(f"my_study: running in {work} on " + (f"the released tools (stand-ins: {', '.join(standins.NOT_RELEASED_HERE)})"
           if real else "stand-ins (not fits)"), flush=True)
     runpy.run_path(str(work / "my_study.py"), run_name="__main__")
-    for need in ("studies/il2/data.xlsx", "studies/il2/ids.csv", "studies/il2/network/manifest.json", "il2.html",
-                 "il2_equations.md", "il2/report.html"):
+    saved = work / ".run" / "pktmodels" / "latest"
+    for need in ("studies/il2/data.xlsx", "studies/il2/ids.csv", "studies/il2/network/manifest.json",
+                 saved / "il2.html", saved / "il2_equations.md", saved / "il2/report.html"):
         if not (work / need).is_file():
             print(f"my_study: {need} was not written", file=sys.stderr)
             return 1

@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pktmodels import steps as S, tools
+from pktmodels.view import SHOW_DPI
 
 #: rows of a table written into the report (the whole table is in `Study.export`'s tables/)
 MAX_ROWS = 50
@@ -21,7 +22,7 @@ th{background:#f4f4f4}img{max-width:100%}.note{color:#666;font-size:12px}code{fo
 
 def _figure(fig) -> str:
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=110)
+    fig.savefig(buf, format="png", dpi=SHOW_DPI)
     return f'<img alt="" src="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}">'
 
 

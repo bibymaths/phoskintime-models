@@ -73,6 +73,12 @@ def study_convert():
     return convert
 
 
+def bundle_name(run_dir, zip: bool = False) -> str:
+    """The file name `api.make_bundle` gives a run's bundle by default (`<run name>.pkt`, `.pkt.zip` with zip)."""
+    from phoskintime.common.bundle.build import default_output
+    return default_output(run_dir, zip=zip).name
+
+
 def sbml_id(name: str) -> str:
     """A name as PhosKinTime writes it in SBML ids (`networkmodel.sim.model.sbml_id`): observables, lab variables."""
     from phoskintime.networkmodel.sim.model import sbml_id as _sbml_id

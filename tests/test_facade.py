@@ -396,9 +396,51 @@ def test_report_export_bundle(fitted, tmp_path):
     from pktmodels.util import sha256_file
     assert sha256_file(fitted.root / "data.xlsx") in html
     out = fitted.export(tmp_path / "x")
-    assert (out / "report.html").is_file() and list((out / "tables").glob("*.csv")) and list((out / "figures").glob("*.png"))
+    assert (out / "report.html").is_file() and list((out / "tables").glob("*.csv")) and list((out / "figures").glob("*.pdf"))
     assert (out / "model" / "STAND_IN.txt").is_file()
     assert fitted.bundle().is_file() and fitted.explore() == 0
+
+
+def _png_size(path):
+    import struct
+    return struct.unpack(">II", Path(path).read_bytes()[16:24])
+
+
+def test_a_relative_save_lands_in_the_study_s_run(fitted):
+    p = fitted.model.equations.save("eq.md")
+    assert p == fitted.run.folder / "eq.md" and p.is_file()
+
+
+def test_figures_are_saved_at_1200_dpi(fitted, tmp_path):
+    fitted.kinases.fit()
+    p = fitted.kinases.activity.save(tmp_path / "a.png")
+    fig = fitted.kinases.activity.plot()
+    assert _png_size(p) == (round(fig.get_figwidth() * 1200), round(fig.get_figheight() * 1200))
+
+
+def test_pdf_and_svg_save_and_dpi_can_be_given(fitted, tmp_path):
+    fitted.kinases.fit()
+    a = fitted.kinases.activity
+    assert a.save(tmp_path / "a.pdf").stat().st_size > 0 and a.save(tmp_path / "a.svg").stat().st_size > 0
+    fig = a.plot()
+    assert _png_size(a.save(tmp_path / "s.png", dpi=72)) == (round(fig.get_figwidth() * 72),
+                                                              round(fig.get_figheight() * 72))
+
+
+def test_jpg_still_saves(fitted, tmp_path):
+    fitted.kinases.fit()
+    assert fitted.kinases.activity.save(tmp_path / "a.jpg").stat().st_size > 0
+
+
+def test_report_export_and_bundle_default_into_the_run(fitted):
+    fitted.kinases.fit()
+    fitted.kinases.activity.plot()
+    run = fitted.run.folder
+    assert fitted.report("r.html") == run / "r.html"
+    out = fitted.export("x")
+    assert out == run / "x" and list((out / "figures").glob("*.pdf")) and not list((out / "figures").glob("*.png"))
+    assert list((fitted.export("y", figures="png") / "figures").glob("*.png"))
+    assert fitted.bundle().is_relative_to(run)
 
 
 # ---- the example and the docs page ----------------------------------------------------------------------------------

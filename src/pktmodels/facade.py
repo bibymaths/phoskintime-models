@@ -25,9 +25,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from pktmodels import pkt, steps as S, tools
+from pktmodels import pkt, runs, steps as S, tools
 from pktmodels.names import Names
-from pktmodels.view import NotForThis, View, ViewMixin
+from pktmodels.view import SAVE_DPI, NotForThis, View, ViewMixin
 from pktmodels.wiring import Registered
 
 LAYERS = ("mrna", "protein", "phospho")
@@ -93,6 +93,7 @@ class Study:
     """
 
     def __init__(self, folder, title: str | None = None, *, mapping=None, offline: bool = False):
+        self.run = runs.Run()                   # where everything this Study saves goes (.run/pktmodels/<run id>/)
         self.root = Path(folder).expanduser().resolve()
         if not (self.root / "config.toml").is_file():
             pkt.study().init(self.root, name=title)
@@ -118,7 +119,7 @@ class Study:
     def view(self, name: str, **parts) -> View:
         """A View whose tables and figures this session's report collects."""
         return View(name, on_figure=lambda n, f: self.shown.append(("figure", n, f)),
-                    on_table=lambda n, t: self.shown.append(("table", n, t)), **parts)
+                    on_table=lambda n, t: self.shown.append(("table", n, t)), run=self.run, **parts)
 
     def resolve(self, name, kind: str | None = None) -> str:
         """The canonical id of a name ("STAT5A Y694", "JAK1", "P42229-Y-694-phospho"); `names.Names.resolve`."""
@@ -176,12 +177,16 @@ class Study:
         """One HTML file with this session's tables and figures, the sha256 of the study's files and the tools'
         versions (`report.write`)."""
         from pktmodels import report
-        return report.write(self, file)
+        return report.write(self, self.run.path(file))
 
-    def export(self, folder) -> Path:
+    def export(self, folder, figures: str = "pdf") -> Path:
         """The model's standards (`api.export_standards`: SBML, equations, SED-ML, PEtab) in `folder/model`, this
-        session's tables (CSV) and figures (PNG), and the report."""
-        folder = Path(folder)
+        session's tables (CSV) and figures (`figures`: pdf, png or svg, at 1200 dpi), and the report. A relative
+        `folder` is in the run folder."""
+        if figures not in ("pdf", "png", "svg"):
+            raise ValueError(f"figures={figures!r}: pdf, png or svg")
+        folder = self.run.path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
         self.model.export(folder / "model")
         for i, (kind, name, obj) in enumerate(self.shown, 1):
             stem = f"{i:02d}_" + "".join(c if c.isalnum() else "_" for c in name).strip("_")
@@ -190,7 +195,7 @@ class Study:
                 obj.to_csv(folder / "tables" / f"{stem}.csv", index=False)
             else:
                 (folder / "figures").mkdir(parents=True, exist_ok=True)
-                obj.savefig(folder / "figures" / f"{stem}.png", dpi=150)
+                obj.savefig(folder / "figures" / f"{stem}.{figures}", dpi=SAVE_DPI)
         self.report(folder / "report.html")
         say(f"export: {folder}")
         return folder
@@ -920,9 +925,14 @@ class Model(Registered, ViewMixin):
         return Lab(self)
 
     def export(self, folder) -> dict:
-        return self.m.export(folder)
+        return self.m.export(self.study.run.path(folder))
 
     def bundle(self, out=None, **options) -> Path:
+        """The run bundle (`make_bundle`), by default in the run folder under make_bundle's own name."""
+        if out is None:
+            out = self.study.run.folder / pkt.bundle_name(self.run_dir, zip=bool(options.get("zip")))
+        else:
+            out = self.study.run.path(out)
         return self.m.make_bundle(out, **options)
 
     def explore(self, **options):

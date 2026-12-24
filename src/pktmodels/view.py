@@ -5,8 +5,9 @@ that draws the figure, each time. A View only has the words that make sense for 
 `NotForThis` with one sentence that says what the result has. The four words are written here and nowhere else in the
 ecosystem.
 
-`.save(path)`: the suffix picks the format. Tables: .csv .tsv .xlsx .json .html; figures: .png .svg .pdf .jpg; text:
-.md .txt. A result with a table and a figure saves the one the suffix names.
+`.save(path)`: the suffix picks the format. Tables: .csv .tsv .xlsx .json .html; figures: .pdf .png .svg (and .jpg),
+at 1200 dpi (`SAVE_DPI`; `dpi=` changes it); text: .md .txt. A result with a table and a figure saves the one the
+suffix names. A View of a Study saves a relative path under the study's run folder (`runs.Run.path`).
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from pathlib import Path
 TABLE_SUFFIXES = (".csv", ".tsv", ".xlsx", ".json", ".html")
 FIGURE_SUFFIXES = (".png", ".svg", ".pdf", ".jpg")
 TEXT_SUFFIXES = (".md", ".txt")
+SAVE_DPI = 1200     #: figures saved by .save, the page and Study.export
+SHOW_DPI = 300      #: figures shown (the IDE, the page, a notebook) and embedded in the report
 
 
 class NotForThis(TypeError):
@@ -32,10 +35,12 @@ class View:
         summary: a function returning a str for `.summary()`; default: made from the table or the text.
         on_figure: called with each figure `.plot()` returns (the Study collects them for its report).
         on_table: called with (name, DataFrame) for each table `.table()` returns.
+        run: the study's `runs.Run`; `.save` writes a relative path under it (else as given).
     """
 
-    def __init__(self, name: str, *, table=None, plot=None, text=None, summary=None, on_figure=None, on_table=None):
-        self.name = name
+    def __init__(self, name: str, *, table=None, plot=None, text=None, summary=None, on_figure=None, on_table=None,
+                 run=None):
+        self.name, self._run = name, run
         self._table, self._plot, self._text, self._summary = table, plot, text, summary
         self._on_figure, self._on_table = on_figure, on_table
 
@@ -92,15 +97,16 @@ class View:
             print(text)
         return text
 
-    def save(self, path, *args, **options) -> Path:
+    def save(self, path, *args, dpi: int = SAVE_DPI, **options) -> Path:
         """Write the result to `path`; the suffix picks the format (module docstring). Returns the Path.
 
-        `args` and `options` go to `.plot()` for a figure (`.save("fit.png", site)`) and to `.table()` otherwise."""
-        path = Path(path)
+        `args` and `options` go to `.plot()` for a figure (`.save("fit.png", site)`) and to `.table()` otherwise;
+        `dpi`: a figure's resolution (default 1200)."""
+        path = self._run.path(path) if self._run is not None else Path(path)
         suffix = path.suffix.lower()
         path.parent.mkdir(parents=True, exist_ok=True)
         if suffix in FIGURE_SUFFIXES:
-            self.plot(*args, **options).savefig(path, dpi=150)
+            self.plot(*args, **options).savefig(path, dpi=dpi)
         elif suffix in TEXT_SUFFIXES and self._text is not None:
             path.write_text(self.text(), encoding="utf-8")
         elif suffix in TABLE_SUFFIXES or suffix in TEXT_SUFFIXES:
