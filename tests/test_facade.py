@@ -38,7 +38,7 @@ def calls(tool, method):
 def study(tmp_path):
     """The example's study with its three layers (invented data)."""
     s = Study(tmp_path / "il2", title="IL-2", mapping=RAW / "mapping.csv", offline=True)
-    s.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv")
+    s.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv", baseline=0)
     s.data.add("protein", RAW / "protein.csv", unit="min", values="linear_fc")
     s.data.add("mrna", RAW / "rna.csv", unit="h", values="linear_fc")
     return s
@@ -99,6 +99,7 @@ def test_data_add_writes_the_sheet_and_meta_row_as_study_init_lays_them_out(stud
     meta = book["meta"].set_index("sheet")
     assert meta.loc["protein", "time_unit"] == "min" and meta.loc["mrna", "time_unit"] == "h"
     assert meta.loc["phospho", "value_type"] == "log2_intensity" and meta.loc["mrna", "value_type"] == "linear_fc"
+    assert float(meta.loc["phospho", "baseline"]) == 0.0 and pd.isna(meta.loc["protein", "baseline"])
     (file, out), kw = calls("ptmcurve", "convert")[0][2], calls("ptmcurve", "convert")[0][3]
     assert Path(file) == RAW / "sites.txt" and kw == {"design": RAW / "design.tsv"}
     converted = pd.read_csv(out)
@@ -118,6 +119,23 @@ def test_data_add_takes_nothing_for_granted(study, tmp_path):
         study.data.add("mrna", twice, unit="h", values="linear_fc")
     with pytest.raises(ValueError, match="layer 'rna'"):
         study.data.add("rna", RAW / "rna.csv", unit="h", values="linear_fc")
+
+
+def test_the_baseline_is_the_user_s_choice_of_phoskintime_s_two_forms(study):
+    from phoskintime.study.convert import ConvertError
+    with pytest.raises(ConvertError, match=r"value_type 'log2_intensity' needs a baseline \(a time, or \"first\"\)"):
+        study.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv")    # phoskintime's refusal, unchanged
+    before = study.data.sheets()["phospho"]
+    with pytest.raises(ConvertError, match="baseline 'start' is not a time or \"first\""):
+        study.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv", baseline="start")
+    assert study.data.sheets()["phospho"].equals(before)                           # nothing written on a refusal
+    for form, want in ((0, 0.0), ("first", "first")):
+        study.data.add("phospho", RAW / "sites.txt", design=RAW / "design.tsv", baseline=form)
+        got = study.data.meta().set_index("sheet").loc["phospho", "baseline"]
+        assert (float(got) if want != "first" else got) == want
+    study.data.add("protein", RAW / "protein.csv", unit="min", values="linear_fc")   # fold changes need none
+    from pktmodels import registry
+    assert 'baseline="first"' in study.help(print_it=False)
 
 
 def test_ids_are_mapped_by_phoskintime_and_mapped_again_only_when_the_data_change(study):

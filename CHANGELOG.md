@@ -3,9 +3,11 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
-Works with phoskintime 0.7.2 and ptmweave 0.3.0, both from PyPI.
+Works with phoskintime 0.7.6 and ptmweave 0.3.1, both from PyPI.
 
 ### Changed
+- phoskintime 0.7.6 (was 0.7.2), pinned exactly. On 0.7.6 a mechanism of a family of its own needs a start value per
+  parameter: the guide's `primed_site.toml` takes those of phoskintime's own example (GAPS P-25).
 - `build` writes one study folder for `phoskintime.study` (config, mechanism, `data.xlsx`, `network/`) from the run spec,
   and checks it. The text edits of the project template are gone.
 - `fetch` writes `data.xlsx` (named time columns, `meta`, `conditions`) with canonical ptmweave ids, and `long.csv` for
@@ -20,6 +22,17 @@ Works with phoskintime 0.7.2 and ptmweave 0.3.0, both from PyPI.
   `.summary()`; names such as "STAT5A Y694" are resolved through the study's `ids.csv`; a finished step is skipped
   when the sha256 of what it read and its settings are unchanged. Needs the tools' facade releases; until then CI runs
   the example on stand-ins (`tools/run_my_study.py`, `tests/standins.py`). The CLI is unchanged.
+- One list of every name a study offers (`src/pktmodels/registry.py`): the parts' attributes beyond round 1
+  (`study.kinases.load`, `study.tfs.dominant`, `study.network.unmapped`, `study.curves.samples`, `study.gaps.corrected`,
+  `study.model.ensemble`, `study.model.lab.timecourse`, `rivals.overview()`, ...), `study.help()` and
+  `study.<part>.help()` (grouped by question, slow lines marked) and `examples/gallery.py` (written by
+  `tools/build_gallery.py`, checked and run in CI) all come from it. A name means the same thing in every part.
+- `study.data.add(..., baseline=0 | "first")`: the baseline is the user's choice of PhosKinTime's two forms; the meta
+  row is read by `phoskintime.study.convert.resolve` before anything is written, so intensities without a baseline are
+  refused with PhosKinTime's own message.
+- `pktmodels.pkt.plan_grids(folder, protein=...)`: until a phoskintime release fixes phoskintime#118 (GAPS P-24), a
+  model without data gets its planned observation grids (phoskintime's own config.toml with only
+  `[networkmodel.timepoints]` set). The guide's "A model without data" uses it.
 - A guide to the whole ecosystem (`docs/guide/`): from a paper to results with one script or notebook (`examples/guide/`). Its fits,
   notebook and examples are run by the tests.
 - `fetch` reads protein and mRNA series and replicates (ChronosPTM API 1.2), and writes `ids_input.csv` and `ids.csv`.

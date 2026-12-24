@@ -53,6 +53,9 @@ ENTRIES: list[Entry] = [
     # ---- data and curves: what moves? ---------------------------------------------------------------------------
     _e("data", "add", "moves", "own", "writes data.xlsx's sheet and meta row (ptmcurve.convert with design=)",
        'study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")'),
+    _e("data", "add", "moves", "own", 'baseline, your choice: 0 (against t = 0) or "first" (against the earliest '
+       'time, for data that start later); intensities need one', 'study.data.add("phospho", "raw/sites.txt", '
+       'design="raw/design.tsv", baseline=0)  # or baseline="first"'),
     _e("data", "inspect", "moves", "call", "ptmcurve.inspect(file, design=None)", 'study.data.inspect("raw/sites.txt")',
        source="ptmcurve"),
     _e("data", "plot", "moves", "own", "the coverage of every layer (data.xlsx)", "study.data.plot()"),

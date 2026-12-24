@@ -23,7 +23,8 @@ SITE, KINASE = "STAT5A Y694", "JAK1"
 study = Study("studies/il2", title="IL-2 signalling")
 
 # data
-study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv")
+study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv",
+               baseline=0)  # intensities: against t = 0; data that start later: baseline="first"
 study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
 study.data.add("mrna", "raw/rna.csv", unit="h", values="linear_fc")
 study.data.plot()

@@ -17,6 +17,7 @@ study.help()
 
 # %% what moves?
 study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
+study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv", baseline=0)  # or baseline="first"
 study.data.inspect("raw/sites.txt")
 study.data.plot()
 if SLOW:  # slow: pkt-models fetch (chronos.fetch_records, fetch.to_study)

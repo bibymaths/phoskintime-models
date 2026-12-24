@@ -241,7 +241,11 @@ class Data(Registered, ViewMixin):
             values: what the values are ("linear_fc", "log2_fc", "intensity", "log2_intensity"); with `design`,
                 what ptmcurve read.
             design: the design table (sample, condition, replicate, time, time_unit) or SDRF of an instrument file.
-            baseline: the `meta` baseline (a time, or "first"); intensities need one, PhosKinTime refuses them without.
+            baseline: the `meta` baseline, your choice; PhosKinTime takes either of two forms:
+                `baseline=0` (a time): each series against its sample at that time, in the file's own time unit;
+                `baseline="first"`: each series against its earliest time, for data that start after t = 0.
+                Fold changes need none; intensities need one, and PhosKinTime refuses them without
+                (`phoskintime.study.convert.resolve`). No baseline is ever chosen for you.
 
         Returns:
             Path: data.xlsx.
@@ -259,13 +263,11 @@ class Data(Registered, ViewMixin):
             table.columns = [str(c).strip() for c in table.columns]
             if {"time", "value"} <= set(table.columns):
                 table = _wide(table, SHEET_IDS[layer], where)
-        convert = pkt.study_convert()
-        convert.time_unit(unit, where), convert.value_type(values, where)      # PhosKinTime's spellings, checked early
+        # PhosKinTime's own reading of the meta row, before anything is written: its spellings, the baseline's two
+        # forms, and its refusal of intensities without a baseline, with its messages
+        pkt.study_convert().resolve(where, meta={"time_unit": unit, "value_type": values, "baseline": baseline})
         if not {"protein", "ptm_id"} & set(table.columns):
             raise ValueError(f"{where}: no protein column (or ptm_id); columns {list(table.columns)}")
-        if values in ("intensity", "log2_intensity") and baseline is None:
-            say(f"{where}: {values} values need a baseline in the meta sheet (a time, or \"first\"); PhosKinTime "
-                f"refuses them without one: add(..., baseline=0)")
         self._write(layer, table, {"sheet": layer, "time_unit": unit, "value_type": values,
                                    "baseline": "" if baseline is None else baseline})
         say(f"data: {layer}: {len(table)} rows from {Path(file).name} ({unit}, {values})")
