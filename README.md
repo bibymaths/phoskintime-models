@@ -96,8 +96,8 @@ uv run pytest -q
 uv run pkt-models verify
 ```
 
-The tools are dependencies of the kit: phoskintime 0.8.0, ptmweave, ptmcurve, phoskintime-ude, KinOpt and TFOpt (with
-its `viz` extra) install together, with pip or uv. TFOpt's diagram (`study.tfs.diagram`) also needs Graphviz's `dot`.
+The tools are dependencies of the kit: phoskintime 0.8.0, ptmweave, ptmcurve, phoskintime-ude, KinOpt, TFOpt and pydot
+install together, with pip or uv. TFOpt's diagram (`study.tfs.diagram`) also needs Graphviz's `dot`.
 
 Installed from PyPI (from release 0.1.0), the kit works on the registry it is run in: the nearest folder at or above the
 working folder that has `runs/` and `licences/`, or the folder named by `PKT_MODELS_ROOT`:

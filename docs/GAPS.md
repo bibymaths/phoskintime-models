@@ -36,7 +36,7 @@ The kit moved to these releases on 2026-12-24. All of them are dependencies now:
 | P-27 | phoskintime 0.8.0: `Model.sensitivity(site, reduction=None)` matches `<site>__<reduction>` | `pkt.sensitivity_name` |
 | W-8 | KinOpt 0.14.0 and TFOpt 0.4.0 declare bounds that admit pandas 3 and pyarrow 26 | the `kits` group and the uv overrides |
 | W-9 | TFOpt 0.4.0 hides the main script from its spawn workers itself | `tools.workers_without_the_script` |
-| W-11 | TFOpt 0.4.0's `viz` extra declares pydot | the kit depends on `tfopt[viz]`; Graphviz's `dot` is still a system package |
+| W-11 | TFOpt 0.4.0's `viz` extra declares pydot | the kit depends on pydot itself (the extra caps setuptools below 81); Graphviz's `dot` is still a system package |
 | U-1 | phoskintime-ude 0.2.0 | the phoskintime-ude stand-in of `run_my_study.py --real` |
 
 P-16 changed shape: in a by-reference bundle, phoskintime 0.8.0 records left-out edges as `{"n_edges", "regulators"}`

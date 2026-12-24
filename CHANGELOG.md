@@ -25,8 +25,9 @@ from PyPI and all dependencies.
   points at the newest); a relative path of `.save`, `report`, `export` and `bundle` is in it, an absolute one is kept.
 - Figures are saved at 1200 dpi (`dpi=` changes it); `Study.export` writes PDF (`figures="png"` or `"svg"`); the report
   embeds 300 dpi. `rich` is a dependency.
-- Every tool is a dependency: ptmweave, ptmcurve, phoskintime-ude, KinOpt and TFOpt (`tfopt[viz]`: pydot for its
-  diagram; Graphviz's `dot` is a system package). pip installs them together; no uv override is needed.
+- Every tool is a dependency: ptmweave, ptmcurve, phoskintime-ude, KinOpt and TFOpt, and pydot for TFOpt's diagram
+  (Graphviz's `dot` is a system package; not `tfopt[viz]`, which caps setuptools below 81). pip installs them together;
+  no uv override is needed.
 - phoskintime 0.8.0 (0.1.0 had 0.7.1), pinned exactly. Since 0.7.6 a mechanism of a family of its own needs a start value
   per parameter: the guide's `primed_site.toml` takes those of phoskintime's own example (GAPS P-25). The guide's
   model without data gives its planned grids as `build_model(..., time_points=)` and no priors file (P-24, P-26).
