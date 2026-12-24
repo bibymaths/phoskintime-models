@@ -210,10 +210,11 @@ def test_network_build_calls_ptmweave_build_on_the_data_ids(study):
 
 
 def test_a_tool_release_without_the_method_says_which_is_needed(built, monkeypatch):
-    standins.remove()
-    with pytest.raises(tools.ToolMissing, match="has no Model; install phoskintime"):
-        built.model.m
     import types
+    standins.remove()
+    tools.use("phoskintime", types.SimpleNamespace(__name__="phoskintime"))     # a release before 0.7.6
+    with pytest.raises(tools.ToolMissing, match=r"has no Model; install phoskintime >= 0.7.6"):
+        built.model.m
     tools.use("ptmweave", types.SimpleNamespace(Network=type("Network", (), {}), read=None))   # a release before 0.3.1
     with pytest.raises(tools.ToolMissing, match=r"ptmweave has no Network.regulators; install ptmweave >= 0.3.1"):
         built.network.regulators(SITE)

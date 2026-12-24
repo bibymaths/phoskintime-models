@@ -1208,7 +1208,7 @@ wheels = [
 
 [[package]]
 name = "phoskintime"
-version = "0.7.2"
+version = "0.7.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h5py" },
@@ -1216,6 +1216,7 @@ dependencies = [
     { name = "libcellml" },
     { name = "libroadrunner" },
     { name = "libsbgnpy" },
+    { name = "lxml" },
     { name = "matplotlib" },
     { name = "mygene" },
     { name = "networkx" },
@@ -1247,9 +1248,9 @@ dependencies = [
     { name = "xlsxwriter" },
     { name = "zeus-mcmc" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/88/94/d0788bdae7344fdf7109d00795bbb9ce686485f60ee584e78f463b278686/phoskintime-0.7.2.tar.gz", hash = "sha256:7e6e7c4ea9be783a22289f5eefe9d6a0bb4df5480374e5ca2b02f7824f98bab0", size = 2131227, upload-time = "2026-12-22T20:42:06.235Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/62/ae4c0f0a642ed211a9ee98c883e1f8370cbdd246f4276526e5da82a708aa/phoskintime-0.7.6.tar.gz", hash = "sha256:da9140efa6cd0a54683497d47210dea85b817806b71eae722169962b985923d2", size = 2164211, upload-time = "2026-12-24T03:16:07.996Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/56/7e/1cda7cab09fbca3ccc5e02c569d47fd6cf4bb7c14697859d36fb552203f5/phoskintime-0.7.2-py3-none-any.whl", hash = "sha256:ba052b15da1391f5a11944f2d3e63bd8ebeac64b17cc825c937cfeb966d31108", size = 1734555, upload-time = "2026-12-22T20:42:04.226Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/d6/448508e05414c6d7875a2a505f2f3dd1032e425fbb5f6328c0185e5d96f3/phoskintime-0.7.6-py3-none-any.whl", hash = "sha256:74e8a3cfe977fe3b9adcfddcec160065b18261ce9975a3c7a1c5ff9160445f21", size = 1757241, upload-time = "2026-12-24T03:16:06.289Z" },
 ]
 
 [[package]]
@@ -1282,7 +1283,7 @@ requires-dist = [
     { name = "nbclient", marker = "extra == 'dev'" },
     { name = "openpyxl" },
     { name = "pandas" },
-    { name = "phoskintime", specifier = "==0.7.2" },
+    { name = "phoskintime", specifier = "==0.7.6" },
     { name = "ptmweave", specifier = ">=0.3.1" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "tomlkit" },

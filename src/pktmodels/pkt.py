@@ -3,6 +3,7 @@
 phoskintime 0.7.1 moved its modules into subpackages and kept no aliases for the old paths, so a move changes this
 file only. The imports are made when a function is called: importing the library takes seconds.
 """
+from pathlib import Path
 
 
 def api():
@@ -76,3 +77,35 @@ def sbml_id(name: str) -> str:
     """A name as PhosKinTime writes it in SBML ids (`networkmodel.sim.model.sbml_id`): observables, lab variables."""
     from phoskintime.networkmodel.sim.model import sbml_id as _sbml_id
     return _sbml_id(name)
+
+
+def plan_grids(folder, protein, rna=None, phospho=None) -> Path:
+    """Workaround for phoskintime 0.7.6 (issue #118, GAPS P-24) until a release fixes it; remove it then.
+
+    A model without data (`api.build_model(..., draw_from_prior=True)`) takes its rate bounds from the observation grids
+    of the selected config, and phoskintime's own config.toml has none, so the build stops. This writes that same
+    config.toml to `folder/config.toml` with only `[networkmodel.timepoints]` set to the planned sampling (minutes;
+    `rna` and `phospho` default to the protein grid) and selects it in this process (`run.config.use`). Nothing else
+    of the config changes, and no data are read.
+
+    Returns:
+        Path: the written config.toml.
+    """
+    import tomlkit
+    from phoskintime.networkmodel.run import api, config
+
+    def grid(times):
+        times = [float(t) for t in times]
+        if len(set(times)) < 2:
+            raise ValueError(f"a planned grid needs at least two distinct times (minutes), got {times}")
+        return times
+
+    doc = tomlkit.parse(Path(api.default_config()).read_text(encoding="utf-8"))
+    tp = doc["networkmodel"]["timepoints"]
+    tp["protein"] = grid(protein)
+    tp["rna"] = grid(protein if rna is None else rna)
+    tp["phospho_protein"] = grid(protein if phospho is None else phospho)
+    out = Path(folder) / "config.toml"
+    out.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    config.use(out)
+    return out

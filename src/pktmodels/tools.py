@@ -13,7 +13,7 @@ import importlib
 
 #: tool -> (how to install it, the importer). phoskintime and ptmweave go through their one module.
 TOOLS = {
-    "phoskintime": "phoskintime (the release with phoskintime.Model)",
+    "phoskintime": "phoskintime >= 0.7.6",
     "ptmweave": "ptmweave >= 0.3.1",
     "ptmcurve": "ptmcurve (pip install ptmcurve: the Python package of the ptmcurve crate)",
     "kinopt": "kinopt >= 0.13.0",

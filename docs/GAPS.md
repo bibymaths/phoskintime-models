@@ -23,6 +23,17 @@ against a chronosptm checkout at `da033c8` with invented data on SQLite, its rea
 and `/visualize` (`tests/test_chronos_live.py`, `tests/test_etl_parity.py`; optional, skipped in CI). Not run by this kit:
 PostgreSQL, docker, the 1.1 migration, public mode on a real server, the frontend.
 
+## phoskintime 0.7.6
+
+Checked on 2026-12-24 when the kit moved from 0.7.2 to 0.7.6 (PyPI), by running the guide's examples on invented data.
+The 0.7.2 findings below were not checked again on 0.7.6.
+
+| id | finding | effect on this kit | proposal |
+|---|---|---|---|
+| P-24 | ([phoskintime#118](https://github.com/bibymaths/phoskintime/issues/118)) **A model without data cannot draw its rates from the prior.** `api.build_model(..., draw_from_prior=True)` takes the rate bounds from a config's observation grids. With no config selected it uses phoskintime's own `config.toml`, whose grids are empty, and stops: "time grid 'protein' needs at least two distinct points for the design bounds". Its docstring says such a build reads no config.toml. | Until a release fixes it, `pktmodels.pkt.plan_grids(folder, protein=...)` writes phoskintime's own config.toml next to the mechanism with only `[networkmodel.timepoints]` set to the planned grids, and selects it; the guide's "A model without data" uses it. A study folder's config.toml has no grids either (a run takes them from data.xlsx). | Take the grids as an argument of `build_model` (the planned sampling), or refuse with a message that names the missing grids. |
+| P-26 | ([phoskintime#118](https://github.com/bibymaths/phoskintime/issues/118)) The default priors file of a prior draw is looked up at `share/phoskintime/configs/priors_lognormal.toml`, the source-tree layout; a wheel installs it at `share/phoskintime/priors_lognormal.toml`, so a draw without `priors=` stops with "Priors file ... not found". | The guide passes `priors=shipped_file("priors_lognormal.toml")`. | Look the default up with `config_loader.shipped_file`. |
+| P-25 | ([phoskintime#118](https://github.com/bibymaths/phoskintime/issues/118)) A mechanism file of a family of its own (not one of the four shipped) must give every `[[parameters]]` a start `value`; 0.7.2 took the starts elsewhere. phoskintime's `models/examples/primed_site.toml` has them since 0.7.6. | The guide's `primed_site.toml` takes the start values of that file. | none (a documented change) |
+
 ## phoskintime 0.7.2
 
 Checked on 2026-12-23 against the released phoskintime 0.7.2 and ptmweave 0.3.0 from PyPI, on invented data (P-16 and P-19: a
