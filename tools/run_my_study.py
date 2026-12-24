@@ -18,11 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    gallery, real = "--gallery" in argv, "--real" in argv
-    argv = [a for a in argv if a not in ("--gallery", "--real")]
-    work = Path(argv[0]) if argv else Path(tempfile.mkdtemp(prefix="my_study-"))
+def prepare(work: Path, real: bool) -> Path:
+    """The example's folder (the raw files, my_study.py, gallery.py), the environment, the stand-ins, and, on the
+    released tools, a `study.explore()` that does not serve. Changes into `work`. Also used by build_run_page.py."""
     work.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "examples" / "raw", work / "raw", dirs_exist_ok=True)
     for name in ("my_study.py", "gallery.py"):
@@ -46,6 +44,15 @@ def main(argv=None) -> int:
             return 0
         facade.Study.explore = explore
     os.chdir(work)
+    return work
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    gallery, real = "--gallery" in argv, "--real" in argv
+    argv = [a for a in argv if a not in ("--gallery", "--real")]
+    work = prepare(Path(argv[0]) if argv else Path(tempfile.mkdtemp(prefix="my_study-")), real)
+    import standins
     print(f"my_study: running in {work} on " + (f"the released tools (stand-ins: {', '.join(standins.NOT_RELEASED_HERE)})"
           if real else "stand-ins (not fits)"), flush=True)
     runpy.run_path(str(work / "my_study.py"), run_name="__main__")

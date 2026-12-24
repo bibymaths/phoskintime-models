@@ -4,12 +4,9 @@
 KinOpt, TFOpt, PhosKinTime, phoskintime-ude) and adds no science: each line calls the tool's own function and gives
 back a plain result.
 
-!!! warning "Until the tools release their Python classes"
-    `phoskintime.Model`, `kinopt.KinOpt`, `tfopt.TFOpt`, the `ptmcurve` Python package, ptmweave's
-    `Network.regulators` / `.around` and phoskintime-ude's `Result.figure` are on the tools' `feat/facade` branches.
-    Until they are released, a step that needs one says which release to install. CI runs the script below on
-    stand-ins with the same shapes (`tools/run_my_study.py`, `tests/standins.py`); their numbers are **not fits**,
-    and the report says that stand-ins were used.
+!!! tip "See it run"
+    [A full run](run/index.md) shows what every line of the script below prints, returns and writes on the current
+    releases: tables, figures, the report and the app. The data are invented.
 
 ## The script
 
