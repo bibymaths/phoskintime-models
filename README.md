@@ -68,6 +68,11 @@ study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
 study.kinases.fit(); study.kinases.activity.plot(top=10)
 ```
 
+With `Study(..., show=True)` every table prints as a rich table and every figure opens beside the code (VS Code's image
+tab, PyCharm's Plots pane, a live results page, or inline in a notebook); `CI` turns it off. Everything a Study saves
+goes to `.run/pktmodels/<run id>/` beside the script, which git ignores by itself; figures at 1200 dpi.
+`pkt-models page` serves a finished run's results page again, to save from it.
+
 ## Layout
 
 | path | content |

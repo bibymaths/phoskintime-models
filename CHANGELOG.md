@@ -6,7 +6,19 @@ All notable changes are listed here, newest first.
 Works with phoskintime 0.7.6, ptmweave 0.3.1, ptmcurve 0.5.1, phoskintime-ude 0.1.1, KinOpt 0.13.0 and TFOpt 0.3.3, all
 from PyPI.
 
+### Added
+- `Study(..., show=True)`: every table and figure is shown where the code runs: rich tables in the terminal, VS Code's
+  image tab, PyCharm's Plots pane (no pyplot), a live results page with save buttons, inline in a notebook (once).
+  Targets by name, `PKTMODELS_SHOW`; `CI` turns it off. `.show()` on any result. Views draw themselves as a notebook
+  cell's last line. `pkt-models page` serves a finished run's page again.
+- `examples/my_study.py` has `# %%` cells and `show=True`.
+- A session cache: a step's tables and figures are computed once until a step finishes or the data change.
+
 ### Changed
+- Everything a Study saves goes to `.run/pktmodels/<run id>/` beside the script (ignored by git by itself; `latest`
+  points at the newest); a relative path of `.save`, `report`, `export` and `bundle` is in it, an absolute one is kept.
+- Figures are saved at 1200 dpi (`dpi=` changes it); `Study.export` writes PDF (`figures="png"` or `"svg"`); the report
+  embeds 300 dpi. `rich` is a dependency.
 - ptmcurve and phoskintime-ude are dependencies (they were optional). KinOpt and TFOpt are the `kits` group
   (`uv sync --group kits`), not dependencies: KinOpt 0.13.0 declares pyarrow < 25 (KinOpt#30) and TFOpt 0.3.3
   pandas < 3 (TFOpt#28), and phoskintime 0.7.6 needs pyarrow 26 and pandas 3. `[tool.uv] override-dependencies`

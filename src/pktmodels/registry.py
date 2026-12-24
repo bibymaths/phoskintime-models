@@ -231,6 +231,8 @@ ENTRIES: list[Entry] = [
        needs="study.gaps.fit(holdout_times=[...])"),
     _e("gaps", "parity", "next", "call", "UDE.parity(tolerance=1e-4)", "study.gaps.parity()", source="ude"),
     # ---- share ------------------------------------------------------------------------------------------------------
+    _e("kinases", "show", "share", "own", "Study(show=True), or .show() on any result: a rich table, the IDE, the results "
+       "page, a notebook (show.py); pkt-models page saves after the script", "study.kinases.activity.show()"),
     _e("study", "report", "share", "own", "one HTML of the session (report.write)", 'study.report("il2.html")'),
     _e("study", "export", "share", "own", "api.export_standards + the session's tables and figures", 'study.export("il2/")'),
     _e("study", "bundle", "share", "own", "api.make_bundle", "study.bundle()"),
