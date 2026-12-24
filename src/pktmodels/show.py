@@ -1,0 +1,140 @@
+"""Showing results where the code runs: `Study(..., show=True)`, or `.show()` on one result.
+
+Targets: "terminal" (rich tables), "ide" (VS Code's image tab, PyCharm's Plots pane), "page" (the live results page,
+`page.py`), "inline" (a notebook). `show=True` (or "auto") picks them from the environment (`auto`).
+`$PKTMODELS_SHOW` overrides the switch ("0" off, or a comma list of targets, or "auto"); `$CI` turns showing off,
+whatever the switch and the variable say.
+
+Showing is a side effect only: every call still returns its DataFrame or Figure, and a target that fails prints one
+line (`show: <target>: <error>`) and never raises into the user's script. pyplot is never imported.
+"""
+from __future__ import annotations
+
+import inspect
+import os
+import sys
+from pathlib import Path
+
+TARGETS = ("terminal", "ide", "page", "inline")
+ENV = "PKTMODELS_SHOW"
+MAX_ROWS = 20                  #: rows of a table printed in the terminal
+_OFF = ("0", "false", "off", "no", "none")
+_HERE = Path(__file__).resolve().parent
+
+
+def _names(value) -> tuple[str, ...]:
+    items = [x.strip() for x in value.split(",")] if isinstance(value, str) else [str(x).strip() for x in value]
+    items = [x for x in items if x]
+    bad = [x for x in items if x not in TARGETS]
+    if bad:
+        raise ValueError(f"show: unknown target {', '.join(map(repr, bad))}; the targets are {', '.join(TARGETS)} "
+                         "(or True / 'auto')")
+    return tuple(dict.fromkeys(items))
+
+
+def resolve(setting) -> tuple[str, ...]:
+    """The targets of a `show=` setting, after `$CI` (off) and `$PKTMODELS_SHOW` (overrides)."""
+    if os.environ.get("CI"):
+        return ()
+    env = (os.environ.get(ENV) or "").strip()
+    if env:
+        setting = False if env.lower() in _OFF else env
+    if setting is None or setting is False:
+        return ()
+    if setting is True or setting == "auto":
+        return auto()
+    return _names(setting)
+
+
+def _kernel() -> bool:
+    """Running in an IPython kernel (Jupyter, VS Code's Interactive Window, PyCharm's notebooks)."""
+    ipython = sys.modules.get("IPython")
+    shell = ipython.get_ipython() if ipython is not None else None
+    return shell is not None and getattr(shell, "kernel", None) is not None
+
+
+def auto() -> tuple[str, ...]:
+    """The targets for where the code runs: a notebook, VS Code, PyCharm, another terminal, or nothing."""
+    if _kernel():
+        return ("inline",)
+    if os.environ.get("TERM_PROGRAM") == "vscode" or os.environ.get("PYCHARM_HOSTED") == "1":
+        return ("terminal", "ide", "page")
+    try:
+        tty = sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    return ("terminal", "page") if tty else ()
+
+
+def caption() -> str:
+    """`<file>:<line>  <code>` of the user's line that made the result (the first frame outside pktmodels)."""
+    for frame in inspect.stack(context=1)[1:]:
+        file = Path(frame.filename)
+        if file.is_relative_to(_HERE) or "runpy" in file.name or frame.filename.startswith("<frozen"):
+            continue
+        code = (frame.code_context or [""])[0].strip()
+        return f"{file.name}:{frame.lineno}  {code}".rstrip()
+    return ""
+
+
+def _cell(v) -> str:
+    if isinstance(v, float):
+        return f"{v:.4g}"
+    return "" if v is None else str(v)
+
+
+def render_table(name: str, df, console, caption: str = "") -> None:
+    """`df` as a rich Table titled `name`: the first 20 rows, numbers to 4 significant digits, the columns that fit."""
+    from rich.table import Table
+    rows = df.head(MAX_ROWS)
+    cells = {c: [_cell(v) for v in rows[c].tolist()] for c in df.columns}
+    room, shown = max(console.width, 30) - 24, []                    # 24: the "… N more columns" column
+    for c in df.columns:
+        need = max([len(str(c)), *map(len, cells[c])]) + 3
+        if len(shown) >= 2 and need > room:
+            break
+        shown.append(c)
+        room -= need
+    more_cols = len(df.columns) - len(shown)
+    table = Table(title=name, caption=caption or None, title_justify="left", caption_justify="left")
+    for c in shown:
+        table.add_column(str(c), justify="right" if df[c].dtype.kind in "iuf" else "left", no_wrap=True)
+    if more_cols:
+        table.add_column(f"… {more_cols} more columns", style="dim", no_wrap=True)
+    for i in range(len(rows)):
+        table.add_row(*[cells[c][i] for c in shown], *([""] if more_cols else []))
+    if len(df) > len(rows):
+        table.add_row(f"… {len(df) - len(rows)} more rows", *[""] * (len(shown) - 1 + bool(more_cols)), style="dim")
+    console.print(table)
+
+
+class Shower:
+    """Shows each result on its targets; one per Study (`Study.shower`), called by its Views."""
+
+    def __init__(self, run, targets=()):
+        self.run, self.targets, self.n = run, tuple(targets), 0
+        self._failed: set[str] = set()
+        self._where: list[str] = []
+
+    def __call__(self, kind: str, name: str, obj, targets=None) -> None:
+        targets = self.targets if targets is None else tuple(targets)
+        if not targets:
+            return
+        self.n += 1
+        cap = caption()
+        self._where = []
+        for target in sorted(targets, key=lambda t: t == "terminal"):       # the terminal last: it says where
+            try:
+                getattr(self, f"_{target}")(kind, name, obj, cap)
+            except Exception as e:                                          # never into the user's script
+                if target not in self._failed:
+                    self._failed.add(target)
+                    print(f"show: {target}: {e}", flush=True)
+
+    def _terminal(self, kind, name, obj, cap):
+        from rich.console import Console
+        if kind == "table":
+            render_table(name, obj, Console(), cap)
+        else:
+            where = "; ".join(self._where) or "not shown here (show=('terminal', 'page') or .save(...))"
+            print(f"{name}: {where}", flush=True)

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pktmodels import pkt, runs, steps as S, tools
+from pktmodels import pkt, runs, show as showing, steps as S, tools
 from pktmodels.names import Names
 from pktmodels.view import SAVE_DPI, NotForThis, View, ViewMixin
 from pktmodels.wiring import Registered
@@ -86,14 +86,18 @@ class Study:
         mapping: a ptmweave mapping table for the ids (`phoskintime study map --mapping`); default
             `$PKTMODELS_MAPPING`, else ptmweave's cached UniProt table.
         offline: map ids with ptmweave's cached files only.
+        show: show every table and figure where the code runs (`show.py`): False (default), True or "auto" (chosen
+            by environment), or targets ("terminal", "ide", "page", "inline"). `$CI` turns it off;
+            `$PKTMODELS_SHOW` overrides it. Return values never change.
 
     Attributes:
         data, curves, network, kinases, tfs, model, gaps: the steps (ptmcurve, ptmweave, KinOpt, TFOpt, PhosKinTime,
             phoskintime-ude). names: the study's names (`names.Names`).
     """
 
-    def __init__(self, folder, title: str | None = None, *, mapping=None, offline: bool = False):
+    def __init__(self, folder, title: str | None = None, *, mapping=None, offline: bool = False, show=False):
         self.run = runs.Run()                   # where everything this Study saves goes (.run/pktmodels/<run id>/)
+        self.shower = showing.Shower(self.run, showing.resolve(show))
         self.root = Path(folder).expanduser().resolve()
         if not (self.root / "config.toml").is_file():
             pkt.study().init(self.root, name=title)
@@ -123,7 +127,8 @@ class Study:
         cache = (lambda kind, args, options, compute: self._cached(owner, name, kind, args, options, compute)) \
             if owner is not None else None
         return View(name, on_figure=lambda n, f: self.shown.append(("figure", n, f)),
-                    on_table=lambda n, t: self.shown.append(("table", n, t)), run=self.run, cache=cache, **parts)
+                    on_table=lambda n, t: self.shown.append(("table", n, t)), run=self.run, cache=cache,
+                    on_show=self.shower, **parts)
 
     def _cached(self, owner, name, kind, args, options, compute):
         stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else None

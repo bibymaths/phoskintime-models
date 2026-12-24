@@ -1528,6 +1528,7 @@ dependencies = [
     { name = "phoskintime-ude" },
     { name = "ptmcurve" },
     { name = "ptmweave" },
+    { name = "rich" },
     { name = "tomlkit" },
 ]
 
@@ -1559,6 +1560,7 @@ requires-dist = [
     { name = "ptmcurve", specifier = ">=0.5.1" },
     { name = "ptmweave", specifier = ">=0.3.1" },
     { name = "pytest", marker = "extra == 'dev'" },
+    { name = "rich" },
     { name = "tomlkit" },
 ]
 provides-extras = ["dev"]

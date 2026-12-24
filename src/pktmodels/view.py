@@ -38,13 +38,15 @@ class View:
         run: the study's `runs.Run`; `.save` writes a relative path under it (else as given).
         cache: called as `cache(kind, args, options, compute)` for each table and figure; the Study's session cache
             (`Study.view(owner=...)`). None: computed each time.
+        on_show: called as `on_show(kind, name, obj)` after each `.table()` and `.plot()` (the Study's
+            `show.Shower`; it has `.targets`). `.save()` and `.summary()` never show.
     """
 
     def __init__(self, name: str, *, table=None, plot=None, text=None, summary=None, on_figure=None, on_table=None,
-                 run=None, cache=None):
+                 run=None, cache=None, on_show=None):
         self.name, self._run, self._cache = name, run, cache
         self._table, self._plot, self._text, self._summary = table, plot, text, summary
-        self._on_figure, self._on_table = on_figure, on_table
+        self._on_figure, self._on_table, self._on_show = on_figure, on_table, on_show
 
     def __repr__(self) -> str:
         has = [w for w, f in (("table", self._table), ("plot", self._plot), ("text", self._text)) if f is not None]
@@ -68,19 +70,60 @@ class View:
         """The table as a pandas DataFrame; `top`: its first rows only (the tool's order is kept)."""
         if self._table is None:
             raise NotForThis(f"{self.name} is {self._has()}, not a table; use .plot() or .save()")
+        df = self._table_of(top, options)
+        self._emit("table", df)
+        return df
+
+    def plot(self, *args, **options):
+        """The figure as a matplotlib Figure (made without pyplot; shown only with the Study's `show=`)."""
+        if self._plot is None:
+            raise NotForThis(f"{self.name} is {self._has()}, not a figure; use .table() or .save()")
+        fig = self._figure_of(args, options)
+        self._emit("figure", fig)
+        return fig
+
+    def show(self, *args, **options):
+        """Show this result on the Study's targets (with `show=` off: on `show.resolve("auto")`, so `$CI` and
+        `$PKTMODELS_SHOW` still apply), and return it: the Figure if it has one, else the table, else the text."""
+        from pktmodels import show as showing
+        targets = getattr(self._on_show, "targets", ()) or showing.resolve("auto")
+        if self._plot is not None:
+            got, kind = self._figure_of(args, options), "figure"
+        elif self._table is not None:
+            got, kind = self._table_of(options.pop("top", None), options), "table"
+        else:
+            text = self.text()
+            print(text)
+            return text
+        self._emit(kind, got, targets)
+        return got
+
+    def _table_of(self, top, options):
         df = self._get("table", self._table, (), options)
         if self._on_table is not None:
             self._on_table(self.name, df)
         return df if top is None else df.head(int(top))
 
-    def plot(self, *args, **options):
-        """The figure as a matplotlib Figure (made without pyplot; nothing is shown)."""
-        if self._plot is None:
-            raise NotForThis(f"{self.name} is {self._has()}, not a figure; use .table() or .save()")
+    def _figure_of(self, args, options):
         fig = self._get("plot", self._plot, args, options)
         if self._on_figure is not None:
             self._on_figure(self.name, fig)
         return fig
+
+    def _emit(self, kind, obj, targets=None):
+        """Show `obj`: `targets` None: on the Study's targets (none: nothing); else on these."""
+        shower = self._on_show
+        if targets is None:
+            if shower is not None:
+                shower(kind, self.name, obj)
+            return
+        if not targets:
+            return
+        if shower is None:                                   # a View of no Study: .show() still works
+            from pktmodels import show as showing
+            from pktmodels.runs import Run
+            shower = self._on_show = showing.Shower(self._run or Run(), ())
+        shower(kind, self.name, obj, targets)
 
     def text(self) -> str:
         """The text (equations, an explanation)."""
@@ -114,11 +157,11 @@ class View:
         suffix = path.suffix.lower()
         path.parent.mkdir(parents=True, exist_ok=True)
         if suffix in FIGURE_SUFFIXES:
-            self.plot(*args, **options).savefig(path, dpi=dpi)
+            self._figure_of(args, options).savefig(path, dpi=dpi)
         elif suffix in TEXT_SUFFIXES and self._text is not None:
             path.write_text(self.text(), encoding="utf-8")
         elif suffix in TABLE_SUFFIXES or suffix in TEXT_SUFFIXES:
-            df = self.table(**options)
+            df = self._table_of(None, options)
             if suffix == ".csv":
                 df.to_csv(path, index=False)
             elif suffix == ".tsv":
@@ -163,6 +206,9 @@ class ViewMixin:
 
     def save(self, path, *args, **options) -> Path:
         return self._view().save(path, *args, **options)
+
+    def show(self, *args, **options):
+        return self._view().show(*args, **options)
 
     def summary(self, print_it: bool = True) -> str:
         return self._view().summary(print_it)
