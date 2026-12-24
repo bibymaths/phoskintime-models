@@ -40,6 +40,10 @@ from PyPI and all dependencies.
   ptmcurve. `site_rows.csv` and `--allow-imputed` are gone; imputed points are always left out and counted.
 - `register` takes the study folder, checks it against bundle, spec and data, and writes run card version 4.
 - Run specs need `[network]`; the specs in `runs/` are records of earlier runs and are not built any more.
+- CI runs its jobs side by side: the suite on every runner core (pytest-xdist, also in the release check), the quick
+  checks, and the example on the released tools only when what it runs changed (and on main, weekly and by hand). That
+  run writes each line's seconds and result to the job summary and keeps what the tools wrote as an artifact for 7 days
+  (`tools/run_my_study.py --summary`). It runs on Ubuntu 24.04 for the CellML export (GAPS P-28).
 
 ### Added
 - `pktmodels.Study(folder, title=None)`: one class over a study folder, from raw files to a tested model
