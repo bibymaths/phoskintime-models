@@ -115,6 +115,7 @@ class Shower:
         self.run, self.targets, self.n = run, tuple(targets), 0
         self._failed: set[str] = set()
         self._where: list[str] = []
+        self._opened = False                     # VS Code's tab opened (or said why not) in this run
 
     def __call__(self, kind: str, name: str, obj, targets=None) -> None:
         targets = self.targets if targets is None else tuple(targets)
@@ -130,6 +131,48 @@ class Shower:
                 if target not in self._failed:
                     self._failed.add(target)
                     print(f"show: {target}: {e}", flush=True)
+
+    def _ide(self, kind, name, obj, cap):
+        """A figure as a 300 dpi PNG in `shown/` and as `.run/pktmodels/current.png`; VS Code opens that file once
+        per run (`code -r`; its image preview reloads it), PyCharm gets it in its Plots pane (`$MPLBACKEND`'s
+        `new_figure_manager_given_figure(num, figure).show()`, PyCharm's backend_interagg; no pyplot)."""
+        if kind != "figure":
+            return
+        import shutil
+        import subprocess
+        from pktmodels.runs import stem
+        from pktmodels.view import SHOW_DPI
+        shown = self.run.folder / "shown"
+        shown.mkdir(parents=True, exist_ok=True)
+        file = shown / f"{self.n:02d}_{stem(name)}.png"
+        obj.savefig(file, dpi=SHOW_DPI)
+        current = self.run.root / "current.png"
+        tmp = current.with_name(f".current-{os.getpid()}.png")
+        shutil.copyfile(file, tmp)
+        os.replace(tmp, current)
+        if os.environ.get("TERM_PROGRAM") == "vscode":
+            if not self._opened:
+                self._opened = True
+                code = shutil.which("code")
+                if code is None:
+                    print(f'show: ide: no "code" command; the figure is in {current}', flush=True)
+                else:
+                    subprocess.Popen([code, "-r", str(current)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, start_new_session=True)
+            self._where.append(f"VS Code ({current.name})")
+        backend = os.environ.get("MPLBACKEND", "")
+        if os.environ.get("PYCHARM_HOSTED") == "1" and backend.startswith("module://"):
+            import importlib
+            module = importlib.import_module(backend[len("module://"):])
+            dpi = obj.dpi
+            try:
+                obj.set_dpi(SHOW_DPI)
+                module.new_figure_manager_given_figure(self.n, obj).show()
+            finally:
+                obj.set_dpi(dpi)
+            self._where.append("PyCharm's Plots pane")
+        if not self._where:
+            self._where.append(str(file))
 
     def _terminal(self, kind, name, obj, cap):
         from rich.console import Console
