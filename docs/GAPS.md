@@ -35,7 +35,9 @@ itself or an id ending in `_<site>`, so every site raises KeyError (found by `ex
 tools, `sensitivity_by_observable = true`). Proposed: also match `<site>__<reduction>` for a reduction of
 `REDUCTIONS`. Workaround until then: `pktmodels.pkt.sensitivity_name`, used by `study.model.sensitivity`.
 
-The open 0.7.2 findings below, checked again on 0.7.6 the same day:
+The open 0.7.2 findings below, checked again on 0.7.6 the same day. P-8, P-9/P-13, P-10, P-15, P-16, P-19, P-21, P-22 and P-23 are reported in
+[phoskintime#119](https://github.com/bibymaths/phoskintime/issues/119), with two API requests: `Model.fit` taking runner settings as
+keywords (this kit's `pkt.runner_args`) and a non-blocking `Model.explore`.
 
 | id | on 0.7.6 | how |
 |---|---|---|
@@ -99,9 +101,9 @@ Found on 2026-12-24 by running `examples/my_study.py` on the released tools (`to
 | id | finding | effect |
 |---|---|---|
 | W-8 | KinOpt 0.13.0 declares pyarrow < 25 ([KinOpt#30](https://github.com/bibymaths/KinOpt/issues/30)), TFOpt 0.3.3 pandas < 3 ([TFOpt#28](https://github.com/bibymaths/TFOpt/issues/28)); phoskintime 0.7.6 needs pyarrow 26 and pandas 3. | The `kits` group with `[tool.uv] override-dependencies` installs all three in one environment (uv only). There, both CLIs pass `tools/check_guide_tools.py`, both classes fit the example in-process, and their own suites at v0.13.0 / v0.3.3 fail no test that does not also fail in their declared environments, except TFOpt's `fill_gaps` path (pandas 3 read-only array; on TFOpt#28) and the dependency-bound tests. |
-| W-9 | TFOpt fits its starts in a `spawn` pool, which runs the main script again in every worker: a plain script (no `if __name__ == "__main__":`) ran again from the top in each one. | `tools.workers_without_the_script()` around the KinOpt and TFOpt fits: the workers start as from a notebook. |
-| W-10 | TFOpt puts each TF's protein series on the mRNA times and does not extrapolate ("RNA times outside the MS grid cannot be interpolated"). | TFOpt's rule. The example's invented mRNA times were moved inside its phospho grid (0–1 h). |
-| W-11 | TFOpt's diagram needs pydot and Graphviz's `dot`; TFOpt declares neither. | pydot is in the `kits` group; CI installs Graphviz. |
+| W-9 | ([TFOpt#29](https://github.com/bibymaths/TFOpt/issues/29)) TFOpt fits its starts in a `spawn` pool, which runs the main script again in every worker: a plain script (no `if __name__ == "__main__":`) ran again from the top in each one. | `tools.workers_without_the_script()` around the KinOpt and TFOpt fits: the workers start as from a notebook. |
+| W-10 | ([TFOpt#29](https://github.com/bibymaths/TFOpt/issues/29), the message) TFOpt puts each TF's protein series on the mRNA times and does not extrapolate ("RNA times outside the MS grid cannot be interpolated"). | TFOpt's rule. The example's invented mRNA times were moved inside its phospho grid (0–1 h). |
+| W-11 | ([TFOpt#29](https://github.com/bibymaths/TFOpt/issues/29)) TFOpt's diagram needs pydot and Graphviz's `dot`; TFOpt declares neither. | pydot is in the `kits` group; CI installs Graphviz. |
 | U-1 | ([phoskintime-ude#72](https://github.com/bibymaths/phoskintime-ude/issues/72)) phoskintime-ude 0.1.1 cannot compile a run fitted with an estimated-noise likelihood: phoskintime writes `noiseFormula = sigma_<layer>` (`exchange/petab.py` `noise_columns`), a PEtab parameter, and phoskintime-ude assigns the noise formula in the SBML, where `sigma_<layer>` has no symbol (sbmlode: "The identifier 'sigma_protein' has no symbol"). It does build on a `linear_fc_mse` run (numeric noise). | `study.gaps` fails on the example's `log_fc_gaussian` run; `run_my_study.py --real` keeps a stand-in for phoskintime-ude. Proposed: take a noise parameter's value from the PEtab parameters table (the fitted value, as the other parameters). |
 
 ## ptmweave 0.3.0, ptmlink 0.2.0, KinOpt 0.12.1, TFOpt 0.3.2, ptmcurve 0.5.0
