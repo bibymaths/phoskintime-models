@@ -5,7 +5,8 @@ name, caption, files, pickled), per figure `NN.png` (300 dpi) and `NN.fig.pickle
 `NN.csv` (all rows) and `NN.html` (the first 50, as the report shows them). The buttons save to `<run>/saved/`:
 figures as PDF, PNG or SVG at 1200 dpi, tables as CSV or XLSX.
 
-`Server` serves the folder on 127.0.0.1 only. While the script runs it is a daemon thread of the script; after it
+`Server` serves the folder on 127.0.0.1 only, under a random token (`http://127.0.0.1:<port>/<token>/`), and answers
+only requests for its own host, so neither another user of the machine nor a web page can read it. While the script runs it is a daemon thread of the script; after it
 ends, `pkt-models page [RUN]` serves the same folder again, and saves figures from their pickles. Only serve run
 folders you made: a pickle is code.
 """
@@ -15,6 +16,8 @@ import json
 import mimetypes
 import os
 import pickle
+import secrets
+import shutil
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -107,9 +110,11 @@ class Page:
         self._start()
         nn = f"{n:02d}"
         df.to_csv(self.folder / f"{nn}.csv", index=False)
+        df.to_pickle(self.folder / f"{nn}.df.pickle")         # the values as they are, for .xlsx later
+        self.live[n] = df
         (self.folder / f"{nn}.html").write_text(report._table(df), encoding="utf-8")
         self._add({"n": n, "kind": "table", "name": name, "caption": caption, "pickled": False,
-                   "files": [f"{nn}.csv", f"{nn}.html"]})
+                   "files": [f"{nn}.csv", f"{nn}.html", f"{nn}.df.pickle"]})
 
     def save(self, n: int, fmt: str) -> Path:
         """Entry `n` saved to `<run>/saved/NN_<name>.<fmt>`: a figure at 1200 dpi, a table in full."""
@@ -132,9 +137,13 @@ class Page:
                     raise LookupError("save needs the script running (this figure could not be kept)")
                 fig = pickle.loads((self.folder / f"{nn}.fig.pickle").read_bytes())
             fig.savefig(out, dpi=SAVE_DPI)
+        elif fmt == "csv":
+            shutil.copyfile(self.folder / f"{nn}.csv", out)           # byte for byte: what was shown
         else:
-            df = pd.read_csv(self.folder / f"{nn}.csv")
-            df.to_csv(out, index=False) if fmt == "csv" else df.to_excel(out, index=False)
+            df = self.live.get(n)
+            if df is None:
+                df = pd.read_pickle(self.folder / f"{nn}.df.pickle")
+            df.to_excel(out, index=False)
         return out
 
 
@@ -143,10 +152,12 @@ class Server:
 
     def __init__(self, page: Page, port: int = 0):
         self.page, self.port = page, port
+        self.token = secrets.token_urlsafe(16)
         self._httpd: ThreadingHTTPServer | None = None
 
     def _bind(self) -> str:
-        page = self.page
+        page, prefix = self.page, f"/{self.token}/"
+        hosts: set[str] = set()
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -160,28 +171,58 @@ class Server:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _ours(self):
+                """The path under the token, or None (then answered); only this server's own host."""
+                if self.headers.get("Host", "") not in hosts:
+                    self._send(403, b"forbidden", "text/plain")
+                    return None
+                path = urllib.parse.urlparse(self.path).path
+                if not path.startswith(prefix):
+                    self._send(404, b"not found", "text/plain")
+                    return None
+                return path[len(prefix):]
+
             def do_GET(self):
-                rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path).lstrip("/") or "index.html"
-                root = page.folder.resolve()
-                file = (root / rel).resolve()
-                if not file.is_relative_to(root) or not file.is_file():
+                rel = self._ours()
+                if rel is None:
+                    return
+                try:
+                    rel = urllib.parse.unquote(rel).lstrip("/") or "index.html"
+                    root = page.folder.resolve()
+                    file = (root / rel).resolve()
+                    ok = file.is_relative_to(root) and file.is_file()
+                except (ValueError, OSError):
+                    ok = False
+                if not ok:
                     return self._send(404, b"not found", "text/plain")
                 ctype = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
                 self._send(200, file.read_bytes(), ctype)
 
             def do_POST(self):
-                url = urllib.parse.urlparse(self.path)
-                query = urllib.parse.parse_qs(url.query)
-                if url.path != "/save":
+                rel = self._ours()
+                if rel is None:
+                    return
+                if rel != "save":
                     return self._send(404, b"not found", "text/plain")
+                query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 try:
                     out = page.save(int(query.get("n", [""])[0]), query.get("fmt", [""])[0])
                     self._send(200, json.dumps({"path": str(out)}).encode(), "application/json")
                 except (ValueError, LookupError) as e:
                     self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+                except Exception as e:                       # a figure that cannot be loaded or drawn
+                    self._send(500, json.dumps({"error": f"{type(e).__name__}: {e}"}).encode(), "application/json")
 
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
-        return f"http://127.0.0.1:{self._httpd.server_address[1]}/"
+        class Quiet(ThreadingHTTPServer):
+            daemon_threads = True
+
+            def handle_error(self, request, client_address):
+                pass                                          # a dropped connection: nothing into the console
+
+        self._httpd = Quiet(("127.0.0.1", self.port), Handler)
+        port = self._httpd.server_address[1]
+        hosts.update({f"127.0.0.1:{port}", f"localhost:{port}"})
+        return f"http://127.0.0.1:{port}{prefix}"
 
     def start(self) -> str:
         url = self._bind()

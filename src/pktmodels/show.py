@@ -19,6 +19,7 @@ TARGETS = ("terminal", "ide", "page", "inline")
 ENV = "PKTMODELS_SHOW"
 MAX_ROWS = 20                  #: rows of a table printed in the terminal
 _OFF = ("0", "false", "off", "no", "none")
+_ON = ("1", "true", "on", "yes", "auto")
 _HERE = Path(__file__).resolve().parent
 _shown_this_cell: dict[int, object] = {}   #: id -> object shown inline in the running cell (kept alive, so
 #: its id is not reused; cleared after the cell)
@@ -40,7 +41,15 @@ def resolve(setting) -> tuple[str, ...]:
         return ()
     env = (os.environ.get(ENV) or "").strip()
     if env:
-        setting = False if env.lower() in _OFF else env
+        if env.lower() in _OFF:
+            return ()
+        if env.lower() in _ON:
+            return auto()
+        try:
+            return _names(env.lower())
+        except ValueError as e:                          # a bad variable never stops the script
+            print(f"{e} in ${ENV}={env!r}; showing is off", flush=True)
+            return ()
     if setting is None or setting is False:
         return ()
     if setting is True or setting == "auto":
@@ -104,9 +113,10 @@ def _cell(v) -> str:
 
 def render_table(name: str, df, console, caption: str = "") -> None:
     """`df` as a rich Table titled `name`: the first 20 rows, numbers to 4 significant digits, the columns that fit."""
+    from rich.markup import escape
     from rich.table import Table
     rows = df.head(MAX_ROWS)
-    cells = {c: [_cell(v) for v in rows[c].tolist()] for c in df.columns}
+    cells = {c: [_cell(v) for v in rows[c].tolist()] for c in df.columns}       # widths: the text as shown
     room, shown = max(console.width, 30) - 24, []                    # 24: the "… N more columns" column
     for c in df.columns:
         need = max([len(str(c)), *map(len, cells[c])]) + 3
@@ -115,13 +125,14 @@ def render_table(name: str, df, console, caption: str = "") -> None:
         shown.append(c)
         room -= need
     more_cols = len(df.columns) - len(shown)
-    table = Table(title=name, caption=caption or None, title_justify="left", caption_justify="left")
-    for c in shown:
-        table.add_column(str(c), justify="right" if df[c].dtype.kind in "iuf" else "left", no_wrap=True)
+    table = Table(title=escape(str(name)), caption=escape(caption) if caption else None, title_justify="left",
+                  caption_justify="left")
+    for c in shown:                                  # escape(): values are text, never rich markup
+        table.add_column(escape(str(c)), justify="right" if df[c].dtype.kind in "iuf" else "left", no_wrap=True)
     if more_cols:
         table.add_column(f"… {more_cols} more columns", style="dim", no_wrap=True)
     for i in range(len(rows)):
-        table.add_row(*[cells[c][i] for c in shown], *([""] if more_cols else []))
+        table.add_row(*[escape(cells[c][i]) for c in shown], *([""] if more_cols else []))
     if len(df) > len(rows):
         table.add_row(f"… {len(df) - len(rows)} more rows", *[""] * (len(shown) - 1 + bool(more_cols)), style="dim")
     console.print(table)
@@ -143,7 +154,10 @@ class Shower:
         if not targets:
             return
         self.n += 1
-        cap = caption()
+        try:
+            cap = caption()
+        except Exception:                                                   # never into the user's script
+            cap = ""
         self._where = []
         for target in sorted(targets, key=lambda t: t == "terminal"):       # the terminal last: it says where
             try:

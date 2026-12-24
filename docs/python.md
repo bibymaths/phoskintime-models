@@ -114,7 +114,7 @@ Figure. `.show()` shows one result with the switch off.
 | a terminal | tables as rich tables (20 rows, the columns that fit); a figure says where it went |
 | VS Code | each figure in one image tab, `.run/pktmodels/current.png`, rewritten for every figure |
 | PyCharm | each figure in the Plots pane (300 dpi) |
-| anywhere with a terminal | a results page: the link is printed once; every result with save buttons (PDF, PNG, SVG at 1200 dpi; CSV, XLSX) |
+| anywhere with a terminal | a results page: the link is printed once (it holds a random token; the page answers only this link on this machine); every result with save buttons (PDF, PNG, SVG at 1200 dpi; CSV, XLSX) |
 | a notebook (Jupyter, VS Code's Interactive Window) | each result inline, once |
 
 `show=` also takes targets: `"terminal"`, `"ide"`, `"page"`, `"inline"` (`show=("terminal", "page")`).

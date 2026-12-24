@@ -62,9 +62,9 @@ class Run:
                     except FileExistsError:
                         n += 1
                         folder = self.root / f"{rid}-{n}"
-            except PermissionError as e:
-                raise PermissionError(f"cannot write the run folder {self.root} ({e.strerror}); "
-                                      f"set {ENV} to a folder you can write") from e
+            except OSError as e:                     # not allowed, read-only, a file in the way
+                raise type(e)(f"cannot write the run folder {self.root} ({e.strerror or e}); "
+                              f"set {ENV} to a folder you can write") from e
             self._folder = folder
             self._point_latest()
         return self._folder

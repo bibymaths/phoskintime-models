@@ -60,11 +60,6 @@ def test_a_text_view_and_a_failing_view(s):
     assert got == {"text/plain": "broken: cannot be drawn: no run yet"}
 
 
-def test_repr_html_and_png_follow_the_bundle(s):
-    assert s.view("a plot", plot=_figure)._repr_png_().startswith(b"\x89PNG")
-    assert s.view("a table", table=lambda: _df(3))._repr_html_().startswith("<table")
-
-
 def test_a_step_shows_one_line_and_does_not_draw(s):
     got = s.data._repr_mimebundle_()
     assert set(got) == {"text/plain"} and "\n" not in got["text/plain"] and "data" in got["text/plain"]

@@ -124,12 +124,6 @@ class View:
             return {"text/plain": f"{self.name}: cannot be drawn: {e}"}
         return {"text/plain": repr(self)}
 
-    def _repr_html_(self):
-        return self._repr_mimebundle_().get("text/html")
-
-    def _repr_png_(self):
-        return self._repr_mimebundle_().get("image/png")
-
     def _table_of(self, top, options):
         df = self._get("table", self._table, (), options)
         if self._on_table is not None:

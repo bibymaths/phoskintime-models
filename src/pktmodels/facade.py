@@ -139,8 +139,8 @@ class Study:
         except TypeError:                                    # an argument that cannot be a key: not kept
             return compute()
         if key not in self._cache:
-            self._cache[key] = compute()
-        got = self._cache[key]
+            self._cache[key] = (owner, compute())    # the owner is kept, so its id is never another's
+        got = self._cache[key][1]
         return got.copy() if isinstance(got, pd.DataFrame) else got
 
     def resolve(self, name, kind: str | None = None) -> str:
