@@ -186,6 +186,19 @@ def test_data_coverage_is_a_table_and_a_figure(study):
     assert isinstance(study.data.plot(), Figure)
 
 
+def test_data_coverage_figure_says_which_colour_is_measured(study):
+    """Measured cells in the docs' teal, missing ones light grey, and a legend: a full sheet is not a black block."""
+    from matplotlib.colors import to_hex
+    fig = study.data.plot()
+    for ax in fig.axes:
+        cmap = ax.images[0].cmap
+        assert to_hex(cmap(1.0)) == "#0f6f67" and to_hex(cmap(0.0)) == "#eeeeee"
+    assert [t.get_text() for t in fig.legends[0].get_texts()] == ["measured", "missing"]
+    for ax in fig.axes:                        # a row per sheet row: replicates are named, not repeated
+        names = [t.get_text() for t in ax.get_yticklabels()]
+        assert len(names) == len(set(names)), names
+
+
 # ---- curves ----------------------------------------------------------------------------------------------------------
 def test_curves_are_ptmcurve_smooth_of_the_converted_table(study):
     study.curves.fit(seed=3)

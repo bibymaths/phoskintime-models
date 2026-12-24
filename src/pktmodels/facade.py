@@ -232,6 +232,10 @@ class Study:
 
 
 # ==== data ===========================================================================================================
+#: the data coverage figure: (missing, measured); measured is the docs' teal
+COVERAGE_COLOURS = ("#eeeeee", "#0f6f67")
+
+
 class Data(Registered, ViewMixin):
     """The study's data: one sheet per layer in `data.xlsx` and a `meta` row each, as `phoskintime study init` lays
     them out. Values and units are written as they are: PhosKinTime converts them (`study.convert`)."""
@@ -433,20 +437,32 @@ class Data(Registered, ViewMixin):
         return pd.DataFrame(rows, columns=["layer", "entity", "condition", "replicate", "times", "measured"])
 
     def _coverage_figure(self):
+        from matplotlib.colors import ListedColormap
         from matplotlib.figure import Figure
+        from matplotlib.patches import Patch
         sheets = self.sheets()
         if not sheets:
             raise NotForThis("the study has no data yet; add a layer with study.data.add(...)")
+        missing, measured = COVERAGE_COLOURS
         fig = Figure(figsize=(4.2 * len(sheets), 3.4), layout="constrained")
         for ax, (layer, df) in zip(fig.subplots(1, len(sheets), squeeze=False)[0], sheets.items()):
             times = [c for c in df.columns if c not in [*SHEET_IDS[layer], *SERIES]]
             present = df[times].notna().to_numpy(dtype=float)
-            ax.imshow(present, aspect="auto", cmap="Greys", vmin=0, vmax=1, interpolation="nearest")
+            ax.imshow(present, aspect="auto", cmap=ListedColormap([missing, measured]), vmin=0, vmax=1,
+                      interpolation="nearest")
             labels = self.coverage().query("layer == @layer")
-            ax.set_yticks(range(len(df)), [f"{e} {c}".strip() for e, c in zip(labels["entity"], labels["condition"])],
-                          fontsize=6)
+            reps = labels["replicate"].astype(str).str.strip()
+            rep = [f"rep {r}" if reps.nunique() > 1 and r else "" for r in reps]     # replicates: one row each
+            ax.set_yticks(range(len(df)), [" ".join(w for w in (str(e), str(c), r) if w and w != "nan")
+                                           for e, c, r in zip(labels["entity"], labels["condition"], rep)], fontsize=6)
             ax.set_xticks(range(len(times)), times, fontsize=7, rotation=90)
             ax.set(title=f"{layer}: {int(present.sum())} values", xlabel="time")
+            ax.set_xticks([x - 0.5 for x in range(len(times) + 1)], minor=True)      # one cell per value
+            ax.set_yticks([y - 0.5 for y in range(len(df) + 1)], minor=True)
+            ax.grid(which="minor", color="white", linewidth=1.5)
+            ax.tick_params(which="minor", length=0)
+        fig.legend(handles=[Patch(color=measured, label="measured"), Patch(color=missing, label="missing")],
+                   loc="outside lower center", ncols=2, frameon=False, fontsize=8)
         return fig
 
     def _view(self) -> View:
