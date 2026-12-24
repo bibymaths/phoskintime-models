@@ -98,6 +98,38 @@ class View:
         self._emit(kind, got, targets)
         return got
 
+    # ---- notebooks (Jupyter, VS Code's Interactive Window, PyCharm) ----------------------------------------------
+    def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
+        """A View as a cell's last line: its figure (300 dpi), else its table (first 50 rows), else its text. A
+        figure that needs an argument (a site) gives way to the table. Never raises: an error is one line."""
+        import html
+        import io
+        from pktmodels import report
+        try:
+            if self._plot is not None:
+                try:
+                    fig = self._figure_of((), {})
+                except TypeError:                            # it needs an argument
+                    fig = None
+                if fig is not None:
+                    buf = io.BytesIO()
+                    fig.savefig(buf, format="png", dpi=SHOW_DPI)
+                    return {"image/png": buf.getvalue(), "text/plain": repr(self)}
+            if self._table is not None:
+                return {"text/html": report._table(self._table_of(None, {})), "text/plain": repr(self)}
+            if self._text is not None:
+                text = self.text()
+                return {"text/html": f"<pre>{html.escape(text)}</pre>", "text/plain": text}
+        except Exception as e:
+            return {"text/plain": f"{self.name}: cannot be drawn: {e}"}
+        return {"text/plain": repr(self)}
+
+    def _repr_html_(self):
+        return self._repr_mimebundle_().get("text/html")
+
+    def _repr_png_(self):
+        return self._repr_mimebundle_().get("image/png")
+
     def _table_of(self, top, options):
         df = self._get("table", self._table, (), options)
         if self._on_table is not None:
@@ -209,6 +241,11 @@ class ViewMixin:
 
     def show(self, *args, **options):
         return self._view().show(*args, **options)
+
+    def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
+        """A step as a cell's last line (what `.fit()` returns): one line, nothing drawn."""
+        name = type(self).__name__.lower().lstrip("_")
+        return {"text/plain": f"study.{name} of {self.study.title}: .table(), .plot(), .show(), .save(path)"}
 
     def summary(self, print_it: bool = True) -> str:
         return self._view().summary(print_it)

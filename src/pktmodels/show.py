@@ -20,6 +20,8 @@ ENV = "PKTMODELS_SHOW"
 MAX_ROWS = 20                  #: rows of a table printed in the terminal
 _OFF = ("0", "false", "off", "no", "none")
 _HERE = Path(__file__).resolve().parent
+_shown_this_cell: dict[int, object] = {}   #: id -> object shown inline in the running cell (kept alive, so
+#: its id is not reused; cleared after the cell)
 
 
 def _names(value) -> tuple[str, ...]:
@@ -75,6 +77,23 @@ def caption() -> str:
         code = (frame.code_context or [""])[0].strip()
         return f"{file.name}:{frame.lineno}  {code}".rstrip()
     return ""
+
+
+def _no_echo(shell) -> None:
+    """Once per shell: in a kernel, an object shown inline in the running cell formats as nothing, so the cell's
+    echo of it (its last line) does not show it twice; `_shown_this_cell` is cleared after each cell."""
+    if getattr(shell, "_pktmodels_no_echo", False):
+        return
+    fmt = shell.display_formatter
+    original = fmt.format
+
+    def format(obj, include=None, exclude=None):
+        if id(obj) in _shown_this_cell and getattr(shell, "kernel", None) is not None:
+            return {}, {}
+        return original(obj, include=include, exclude=exclude)
+    fmt.format = format
+    shell.events.register("post_run_cell", lambda *_: _shown_this_cell.clear())
+    shell._pktmodels_no_echo = True
 
 
 def _cell(v) -> str:
@@ -175,6 +194,27 @@ class Shower:
             self._where.append("PyCharm's Plots pane")
         if not self._where:
             self._where.append(str(file))
+
+    def _inline(self, kind, name, obj, cap):
+        """Display the result in the notebook now (a 300 dpi PNG, or the first 50 rows), and keep the cell's echo of
+        the same object from showing it again."""
+        import html
+        import io
+        ipython = sys.modules.get("IPython")
+        shell = ipython.get_ipython() if ipython is not None else None
+        if shell is None:
+            raise RuntimeError("not in IPython (a notebook or IPython shell)")
+        from IPython.display import HTML, Image, display
+        from pktmodels import report
+        from pktmodels.view import SHOW_DPI
+        _no_echo(shell)
+        if kind == "figure":
+            buf = io.BytesIO()
+            obj.savefig(buf, format="png", dpi=SHOW_DPI)
+            display(Image(buf.getvalue(), width=int(obj.get_figwidth() * 100)))
+        else:
+            display(HTML(f"<b>{html.escape(name)}</b>" + report._table(obj)))
+        _shown_this_cell[id(obj)] = obj
 
     def _page_target(self):
         if self._pg is None and not self._page_off:
