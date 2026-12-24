@@ -93,6 +93,15 @@ def test_saving_after_the_script_ended_uses_the_pickle(pg):
     assert later.save(1, "pdf").stat().st_size > 0
 
 
+def test_a_saved_file_never_leaves_the_saved_folder(pg, monkeypatch):
+    """Defence in depth: whatever a name becomes, `save` writes only inside <run>/saved/ (CodeQL py/path-injection)."""
+    pg.add_table(1, "a table", "", pd.DataFrame({"a": [1, 2]}))
+    monkeypatch.setattr("pktmodels.runs.stem", lambda name: "x/../../../escaped")   # saved/01_x/../../../
+    with pytest.raises(ValueError, match="outside"):
+        pg.save(1, "csv")
+    assert not (pg.folder.parent.parent / "escaped.csv").exists()
+
+
 def test_a_figure_that_cannot_be_pickled_saves_only_while_live(pg):
     fig = _figure()
     fig.keep = threading.Lock()                     # cannot be pickled

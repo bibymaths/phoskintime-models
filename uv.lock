@@ -466,18 +466,6 @@ wheels = [
 ]
 
 [[package]]
-name = "gravis"
-version = "0.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/73/76/10b6264a45fffb565b9ad26b9fbc4ba91c2ca700f8dbfba84dcdebf5cbdd/gravis-0.1.0.tar.gz", hash = "sha256:a36342602aa7da3bbd674c970439717926a8f7ca0678aa82cc5d756e8c2a529b", size = 648634, upload-time = "2021-12-08T21:43:19.456Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/fb/6a1659424cfab2d8df49f3f02ca11bf7ca303775681f105239b556c9146c/gravis-0.1.0-py3-none-any.whl", hash = "sha256:ccfb4dbba13c7570f1f33b35ab5d536868acf5ce8a0c427fd898340cf4e414f4", size = 659146, upload-time = "2021-12-08T21:43:15.348Z" },
-]
-
-[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1535,8 +1523,9 @@ dependencies = [
     { name = "phoskintime-ude" },
     { name = "ptmcurve" },
     { name = "ptmweave" },
+    { name = "pydot" },
     { name = "rich" },
-    { name = "tfopt", extra = ["viz"] },
+    { name = "tfopt" },
     { name = "tomlkit" },
 ]
 
@@ -1563,9 +1552,10 @@ requires-dist = [
     { name = "phoskintime-ude", specifier = ">=0.2.0" },
     { name = "ptmcurve", specifier = ">=0.6.0" },
     { name = "ptmweave", specifier = ">=0.5.0" },
+    { name = "pydot", specifier = ">=4.0.1" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "rich" },
-    { name = "tfopt", extras = ["viz"], specifier = ">=0.4.0" },
+    { name = "tfopt", specifier = ">=0.4.0" },
     { name = "tomlkit" },
 ]
 provides-extras = ["dev"]
@@ -2389,11 +2379,11 @@ wheels = [
 
 [[package]]
 name = "setuptools"
-version = "80.10.2"
+version = "84.2.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/76/95/faf61eb8363f26aa7e1d762267a8d602a1b26d4f3a1e758e92cb3cb8b054/setuptools-80.10.2.tar.gz", hash = "sha256:8b0e9d10c784bf7d262c4e5ec5d4ec94127ce206e8738f29a437945fbc219b70", size = 1200343, upload-time = "2026-01-25T22:38:17.252Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz", hash = "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc", size = 1230289, upload-time = "2026-10-20T19:01:37.742Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/b8/f1f62a5e3c0ad2ff1d189590bfa4c46b4f3b6e49cef6f26c6ee4e575394d/setuptools-80.10.2-py3-none-any.whl", hash = "sha256:95b30ddfb717250edb492926c92b5221f7ef3fbcc2b07579bcd4a27da21d0173", size = 1064234, upload-time = "2026-01-25T22:38:15.216Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl", hash = "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2", size = 876263, upload-time = "2026-10-20T19:01:35.678Z" },
 ]
 
 [[package]]
@@ -2522,13 +2512,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/e7/89/8aed4f4cf226b2a74c4eabc98b8ee721855b0360098f95621cc39051c5db/tfopt-0.4.0.tar.gz", hash = "sha256:4817434fa03d459678a1844efe4c850efbffe8915bab47e84500315858aeccab", size = 275487, upload-time = "2026-12-24T14:01:59.063Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/be/12/f3da0f7a8acb5e0b57675b3af1bf394d76a24d4b6af32587a9492cce94d4/tfopt-0.4.0-py3-none-any.whl", hash = "sha256:536e0ce3947378a2578e6dd69cd288747d90b323bb810ee05d96fd537f09d4c6", size = 220648, upload-time = "2026-12-24T14:01:57.744Z" },
-]
-
-[package.optional-dependencies]
-viz = [
-    { name = "gravis" },
-    { name = "pydot" },
-    { name = "setuptools" },
 ]
 
 [[package]]

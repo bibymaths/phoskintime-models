@@ -128,7 +128,11 @@ class Page:
         if fmt not in formats:
             raise ValueError(f"{fmt!r}: a {entry['kind']} saves as {', '.join(formats)}")
         nn = f"{n:02d}"
-        out = self.folder.parent / "saved" / f"{nn}_{stem(entry['name'])}.{fmt}"
+        saved = os.path.realpath(self.folder.parent / "saved")
+        target = os.path.realpath(os.path.join(saved, f"{nn}_{stem(entry['name'])}.{fmt}"))
+        if not target.startswith(saved + os.sep):           # the request names n and fmt: never write elsewhere
+            raise ValueError(f"result {n} would be saved outside {saved}")
+        out = Path(target)
         out.parent.mkdir(parents=True, exist_ok=True)
         if entry["kind"] == "figure":
             fig = self.live.get(n)

@@ -20,8 +20,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 requires-python = "==3.14.*"        # phoskintime 0.8.x requires exactly 3.14
-# tfopt[viz]: pydot for TFOpt's diagram (it also needs Graphviz's dot)
-dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.5.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt[viz]>=0.4.0"]
+# pydot: TFOpt's diagram (it also needs Graphviz's dot); not tfopt[viz], which caps setuptools below 81
+dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.5.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt>=0.4.0", "pydot>=4.0.1"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"
