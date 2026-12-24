@@ -6,7 +6,9 @@ and .around, phoskintime-ude) are not released yet, so they are replaced by the 
 have the same shapes and compute nothing that is a fit. phoskintime's study folders, id mapping (`ptmweave map`,
 offline with the invented mapping table) and model families are the released ones.
 
-    python tools/run_my_study.py [FOLDER]      # default: a temporary folder
+    python tools/run_my_study.py [FOLDER] [--gallery]      # default: a temporary folder
+
+--gallery: then examples/gallery.py in the same folder (its slow lines left out, as in CI).
 """
 import os, runpy, shutil, sys, tempfile
 from pathlib import Path
@@ -16,10 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    gallery = "--gallery" in argv
+    argv = [a for a in argv if a != "--gallery"]
     work = Path(argv[0]) if argv else Path(tempfile.mkdtemp(prefix="my_study-"))
     work.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "examples" / "raw", work / "raw", dirs_exist_ok=True)
-    shutil.copy(ROOT / "examples" / "my_study.py", work / "my_study.py")
+    for name in ("my_study.py", "gallery.py"):
+        shutil.copy(ROOT / "examples" / name, work / name)
     os.environ.setdefault("MPLBACKEND", "Agg")
     os.environ["PKTMODELS_MAPPING"] = str(work / "raw" / "mapping.csv")
     sys.path.insert(0, str(ROOT / "tests"))
@@ -34,6 +39,10 @@ def main(argv=None) -> int:
             print(f"my_study: {need} was not written", file=sys.stderr)
             return 1
     print("my_study: ran top to bottom", flush=True)
+    if gallery:
+        os.environ.pop("PKTMODELS_SLOW", None)
+        runpy.run_path(str(work / "gallery.py"), run_name="__main__")
+        print("gallery: ran top to bottom (slow lines left out)", flush=True)
     return 0
 
 

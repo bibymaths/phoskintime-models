@@ -213,7 +213,9 @@ def test_a_tool_release_without_the_method_says_which_is_needed(built, monkeypat
     standins.remove()
     with pytest.raises(tools.ToolMissing, match="has no Model; install phoskintime"):
         built.model.m
-    with pytest.raises(tools.ToolMissing, match="ptmweave has no Network.regulators"):
+    import types
+    tools.use("ptmweave", types.SimpleNamespace(Network=type("Network", (), {}), read=None))   # a release before 0.3.1
+    with pytest.raises(tools.ToolMissing, match=r"ptmweave has no Network.regulators; install ptmweave >= 0.3.1"):
         built.network.regulators(SITE)
 
 

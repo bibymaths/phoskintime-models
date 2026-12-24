@@ -520,3 +520,262 @@ def remove():
     from pktmodels import tools
     for name in tools.TOOLS:
         tools.use(name, None)
+
+
+# ==== round 2: every registry name of a part, served with invented tables of the logged shapes ========================
+def _study_ids(folder):
+    """(sites, proteins) of a study folder's ids.csv, canonical ids."""
+    p = Path(folder) / "ids.csv"
+    if not p.is_file():
+        return [], []
+    t = pd.read_csv(p, dtype=str, keep_default_na=False)
+    t = t[t["status"] == "ok"]
+    return sorted(t.loc[t["residue"] != "", "id"]), sorted(t.loc[t["residue"] == "", "id"])
+
+
+def _serve(owner, e):
+    """The stand-in's answer to registry entry `e`: deterministic invented values, never a fit."""
+    sites, proteins = owner._ids_known()
+    if e.kind == "table" and e.plot and e.plot[0] == "lines":
+        _, idcol, x, ys = e.plot[:4]
+        ids = {"site_id": sites, "mRNA": proteins, "tf": proteins, "kinase": proteins,
+               "observableId": ["X_{}_{}_{}".format(*s.split("-")[:3]) for s in sites if s.count("-") >= 3]}.get(idcol, [""])
+        rows = [{**({idcol: i} if idcol else {}), x: t, **{y: 1.0 + 0.1 * t * (k + 1) + 0.01 * j for k, y in enumerate(ys)},
+                 **({e.plot[4]: s} if len(e.plot) > 4 else {})}
+                for j, i in enumerate(ids) for t in range(4) for s in ((0, 1) if len(e.plot) > 4 else (0,))]
+        df = pd.DataFrame(rows)
+    elif e.kind == "table" and e.plot:
+        df = pd.DataFrame({e.plot[1]: proteins or ["a"], e.plot[2]: [1.0 + i for i in range(len(proteins or ["a"]))]})
+    else:
+        df = pd.DataFrame({"name": [f"{e.name}_1", f"{e.name}_2"], "value": [1.0, 2.0]})
+    if e.kind == "table":
+        if not owner._callable_tables:
+            return df
+        def table(**kw):
+            _record(e.part, e.name, **kw)
+            want = kw.get(e.keyword) if e.keyword else None
+            return df if want is None else df[df[e.plot[1]] == want].reset_index(drop=True) if e.plot else \
+                df.assign(of=want)
+        return table
+    if e.kind == "of":
+        return lambda who: (_record(e.part, e.name, who), df.assign(of=who))[1]
+    if e.kind == "tables":
+        return lambda: {"alpha": df, "beta": df.assign(value=df["value"] * 2)}
+    if e.kind == "figure":
+        return lambda **kw: _figure(e.name)
+    folder = owner._out()
+
+    def call(*args, **kw):
+        _record(e.part, e.name, *args, **kw)
+        folder.mkdir(parents=True, exist_ok=True)
+        if e.name in ("check",):
+            return pd.DataFrame({"check": ["inputs"], "ok": [True]})
+        if e.name == "accumulators":
+            return "stand-in: no accumulators above the threshold"
+        if e.name in ("sbgn", "petab"):
+            out = Path(args[0])
+            out.mkdir(parents=True, exist_ok=True)
+            keys = ("pd", "af") if e.name == "sbgn" else ("problem",)
+            for k in keys:
+                (out / f"stand_in_{k}").write_text("stand-in\n")
+            return {k: out / f"stand_in_{k}" for k in keys}
+        if e.name == "verify":
+            return types.SimpleNamespace(ok=True, errors=[], warnings=["stand-in"])
+        if e.name == "parity":
+            return pd.DataFrame([{"max_relative_difference": 0.0, "n_compared": 1, "tolerance": kw.get("tolerance", 1e-4),
+                                  "ok": True}])
+        if e.name == "graph":
+            import networkx as nx
+            return nx.MultiDiGraph()
+        if e.name == "write_tables":
+            out = Path(args[0])
+            out.mkdir(parents=True, exist_ok=True)
+            df.to_csv(out / "stand_in.csv", index=False)
+            return out
+        if e.name == "figures":
+            (folder / "fit.png").write_bytes(b"stand-in")
+            return {"fit": folder / "fit.png"}
+        path = Path(args[0]) if args else folder / f"{e.name}.html"
+        path.write_text(f"stand-in {e.name}\n")
+        return path
+    return call
+
+
+class _Serves:
+    part, _callable_tables = "", True
+
+    def _ids_known(self):
+        return _study_ids(self.folder)
+
+    def _out(self):
+        return Path(self.results_dir)
+
+    def __getattr__(self, name):
+        from pktmodels import registry
+        e = next((e for e in registry.BY_PART.get(type(self).part, {}).values()
+                  if (e.method or e.name) == name and e.kind != "own"), None)
+        if name.startswith("_") or e is None:
+            raise AttributeError(name)
+        return _serve(self, e)
+
+
+class KinOpt2(_Serves, KinOpt):
+    part = "kinases"
+
+
+class TFOpt2(_Serves, TFOpt):
+    part = "tfs"
+
+
+class Bundle2(_Serves, Bundle):
+    part, _callable_tables = "curves", False
+
+    def _ids_known(self):
+        return sorted(set(self.series["site_id"])), []
+
+    def _out(self):
+        return self.folder / "figures"
+
+    def page(self):
+        (self.folder / "figures").mkdir(exist_ok=True)
+        (self.folder / "figures" / "curves.html").write_text("stand-in\n")
+        return self.folder / "figures" / "curves.html"
+
+
+def _plot(bundle, out=None, **options):
+    _record("ptmcurve", "plot", bundle, out=out, **options)
+    stem = Path(out) if out else Path(getattr(bundle, "folder", bundle)) / "figures" / "curves"
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    got = {}
+    for fmt in ("svg", "pdf", "html"):
+        got[fmt] = stem.with_suffix(f".{fmt}")
+        got[fmt].write_text("stand-in\n")
+    return got
+
+
+def _inspect(file, design=None):
+    _record("ptmcurve", "inspect", file, design=design)
+    return {"detected": "stand-in", "n_sites": 3, "rows_dropped": {}, "design": None if design is None else str(design)}
+
+
+_smooth1 = smooth
+
+
+def smooth2(*args, **kwargs):
+    return Bundle2(_smooth1(*args, **kwargs).folder)
+
+
+ptmcurve2 = types.SimpleNamespace(**{**vars(ptmcurve), "Bundle": Bundle2, "smooth": smooth2, "plot": _plot,
+                                     "inspect": _inspect})
+
+
+@dataclass(frozen=True)
+class Result2(Result):
+    def __getattr__(self, name):
+        return _Serves.__getattr__(self, name) if name in ("corrected", "improvement", "heldout") else \
+            object.__getattribute__(self, name)
+
+    part, _callable_tables = "gaps", True
+
+    def _ids_known(self):
+        return ["P42229-Y-694-phospho"], []
+
+    def gaps(self):
+        return self.reactions
+
+    @classmethod
+    def open(cls, folder):
+        _record("phoskintime_ude", "open", folder)
+        out = Path(folder)
+        tsv = lambda n: pd.read_csv(out / f"{n}.tsv", sep="\t")   # noqa: E731
+        return cls(None, tsv("history"), tsv("predictions"), tsv("reactions"),
+                   json.loads((out / "summary.json").read_text()), json.loads((out / "settings.json").read_text()))
+
+
+class UDE2(UDE):
+    def fit(self, reactions="*", **options):
+        r = super().fit(reactions, **options)
+        return Result2(*(getattr(r, f) for f in ("correction", "history", "predictions", "reactions", "summary", "settings")))
+
+    def parity(self, tolerance=1e-4, reference=None):
+        _record("phoskintime_ude", "parity", tolerance=tolerance)
+        return pd.DataFrame([{"max_relative_difference": 0.0, "n_compared": 1, "tolerance": tolerance, "ok": True}])
+
+
+def _ptmweave2():
+    """ptmweave 0.3.1 itself (read, Network and all its methods, connectors); only `build` is a stand-in, because a
+    real build downloads its sources: it makes a real `ptmweave.Network` of the invented EDGES."""
+    import ptmweave as pw
+    standin_build = _ptmweave().build
+
+    def build(entities, sources=None, **options):
+        n = standin_build(entities, sources, **options)
+        return pw.Network(n.nodes, n.edges, n.manifest)
+
+    return types.SimpleNamespace(build=build, read=pw.read, check=pw.check, Network=pw.Network,
+                                 connectors=pw.connectors, __version__=f"{pw.__version__} (build: stand-in)")
+
+
+class Model2(_Serves, Model):
+    """phoskintime.Model with the round-2 names (P14-P38), answered with invented tables."""
+    part = "model"
+
+    @property
+    def folder(self):
+        return self.root
+
+    def _out(self):
+        return Path(self.run_dir or self.root / "results")
+
+    @property
+    def lab(self):
+        return Lab2(self)
+
+
+class Lab2(_Serves, Lab):
+    part = "lab"
+
+    @property
+    def folder(self):
+        return self.model.root
+
+    def _out(self):
+        return Path(self.model.run_dir)
+
+    def timecourse(self, times=None):
+        return self._result("timecourse", times=times)
+
+    def interventions(self):
+        return self._result("interventions")
+
+    def run(self, file):
+        return self._result("run", file=str(file))
+
+    def write(self, result, path):
+        _record("phoskintime", "lab.write", path)
+        Path(path).write_text("stand-in bundle\n")
+        return Path(path)
+
+
+def overview(models):
+    models = models if isinstance(models, dict) else {m.run_dir.name: m for m in models}
+    _record("phoskintime", "overview", list(models))
+    return pd.DataFrame({"label": list(models), "run": [m.run_dir.name for m in models.values()],
+                         "AIC": [10.0 + i for i in range(len(models))]})
+
+
+phoskintime2 = types.SimpleNamespace(Model=Model2, compare=compare, overview=overview, __version__="stand-in")
+
+import tempfile  # noqa: E402
+
+kinopt2 = types.SimpleNamespace(KinOpt=KinOpt2, __version__="stand-in")
+tfopt2 = types.SimpleNamespace(TFOpt=TFOpt2, __version__="stand-in")
+phoskintime_ude2 = types.SimpleNamespace(UDE=UDE2, Result=Result2, __version__="stand-in")
+
+
+def install():          # noqa: F811 - round 2 replaces round 1's: the same classes with the round-2 names
+    from pktmodels import tools
+    CALLS.clear()
+    for name, mod in (("ptmcurve", ptmcurve2), ("ptmweave", _ptmweave2()), ("kinopt", kinopt2), ("tfopt", tfopt2),
+                      ("phoskintime", phoskintime2), ("phoskintime_ude", phoskintime_ude2)):
+        tools.use(name, mod)

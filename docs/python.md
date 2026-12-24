@@ -99,6 +99,24 @@ Every table and figure is a `View` with the same four words:
 A word that makes no sense for a result says so in one sentence: `study.kinases.fragile.plot()` raises
 `NotForThis: fragile targets is a table, not a figure; use .table() or .save()`.
 
+## Everything else: `help()` and the gallery
+
+The script uses a few lines of each part. `study.help()` prints every line a study offers, grouped by the question it
+answers (what moves, who could cause it, who does, how it works, what if, what next, share it), one line each, with
+the tool call behind it; lines that fit, sample or serve say "slow". `study.kinases.help()` (or any part's `help()`)
+prints that part's lines only.
+
+[`examples/gallery.py`](https://github.com/bibymaths/phoskintime-models/blob/main/examples/gallery.py) runs every one
+of those lines in `# %%` cells on the same invented data; slow lines run only with `PKTMODELS_SLOW=1`. It is written
+from one list, `src/pktmodels/registry.py`, which also gives the parts their attributes and `help()` its lines, so the
+three cannot disagree (`python tools/build_gallery.py --check` fails if the gallery is out of date).
+
+A name means one thing everywhere: `load`, `dominant`, `effects`, `components`, `bounds`, `quality`, `similarity`,
+`curves`, `edges`, `weights`, `starts`, `checks`, `check`, `verify`, `page`, `figures`, `report_page` and
+`write_tables` are the same question asked of KinOpt (`study.kinases`) and TFOpt (`study.tfs`). A table comes back as
+a View, a figure as a View, a file as its `Path`. A name the installed tool does not have yet says which release has
+it.
+
 ## Names
 
 `"STAT5A Y694"`, `"STAT5A_Y694"`, `"JAK1"` and the canonical ids (`P42229-Y-694-phospho`, `P23458`) all work. They

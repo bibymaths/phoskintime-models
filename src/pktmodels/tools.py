@@ -14,11 +14,11 @@ import importlib
 #: tool -> (how to install it, the importer). phoskintime and ptmweave go through their one module.
 TOOLS = {
     "phoskintime": "phoskintime (the release with phoskintime.Model)",
-    "ptmweave": "ptmweave (the release with Network.regulators and Network.around)",
+    "ptmweave": "ptmweave >= 0.3.1",
     "ptmcurve": "ptmcurve (pip install ptmcurve: the Python package of the ptmcurve crate)",
     "kinopt": "kinopt (the release with kinopt.KinOpt)",
-    "tfopt": "tfopt (the release with tfopt.TFOpt)",
-    "phoskintime_ude": "phoskintime-ude (the release with Result.figure)",
+    "tfopt": "tfopt >= 0.3.3",
+    "phoskintime_ude": "phoskintime-ude >= 0.1.1",
 }
 _OVERRIDES: dict = {}
 

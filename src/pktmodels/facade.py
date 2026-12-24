@@ -28,6 +28,7 @@ import pandas as pd
 from pktmodels import pkt, steps as S, tools
 from pktmodels.names import Names
 from pktmodels.view import NotForThis, View, ViewMixin
+from pktmodels.wiring import Registered
 
 LAYERS = ("mrna", "protein", "phospho")
 #: the readable columns of a layer's sheet, as `phoskintime study init` lays them out (then condition, replicate, times)
@@ -144,6 +145,14 @@ class Study:
         quiet.done("ids", [data], settings, out)
         return counts
 
+    def help(self, print_it: bool = True) -> str:
+        """Everything the study offers, grouped by question, one line each; slow lines say "slow"."""
+        from pktmodels import registry
+        text = registry.lines()
+        if print_it:
+            print(text)
+        return text
+
     def rivals(self, *families: str) -> "Rivals":
         """One study folder per model family of `api.presets()`: same data, network and settings; only the reactions
         change (the study's own `[[observables]]` stay)."""
@@ -196,9 +205,11 @@ class Study:
 
 
 # ==== data ===========================================================================================================
-class Data(ViewMixin):
+class Data(Registered, ViewMixin):
     """The study's data: one sheet per layer in `data.xlsx` and a `meta` row each, as `phoskintime study init` lays
     them out. Values and units are written as they are: PhosKinTime converts them (`study.convert`)."""
+
+    part = "data"
 
     def __init__(self, study: Study):
         self.study = study
@@ -389,10 +400,16 @@ class Data(ViewMixin):
 
 
 # ==== curves (ptmcurve) ==============================================================================================
-class Curves(ViewMixin):
+class Curves(Registered, ViewMixin):
     """The phospho layer's curves: `ptmcurve.smooth` on its long table, read as a `ptmcurve.Bundle`."""
 
-    layer = "phospho"
+    layer, part = "phospho", "curves"
+
+    def _source(self, source):
+        return self.bundle if source == "bundle" else super()._source(source)
+
+    def _ids_for(self, entry, name, table=None):
+        return self._site_ids(name)
 
     def __init__(self, study: Study):
         self.study = study
@@ -538,8 +555,13 @@ class Curves(ViewMixin):
 
 
 # ==== network (ptmweave) =============================================================================================
-class Network(ViewMixin):
+class Network(Registered, ViewMixin):
     """The study's network in `network/` (ptmweave format v1), built by `ptmweave.build` on the data's ids."""
+
+    part = "network"
+
+    def _source(self, source):
+        return self.net if source == "net" else super()._source(source)
 
     def __init__(self, study: Study):
         self.study = study
@@ -623,7 +645,7 @@ class Network(ViewMixin):
 
 
 # ==== kinases (KinOpt) and TFs (TFOpt) ===============================================================================
-class _Tool(ViewMixin):
+class _Tool(Registered, ViewMixin):
     """A step that runs one of the network tools on the study folder (`kinopt.KinOpt`, `tfopt.TFOpt`)."""
 
     tool, cls, step, results = "", "", "", ""
@@ -672,7 +694,7 @@ class _Tool(ViewMixin):
 class Kinases(_Tool):
     """KinOpt on the study folder: kinase activity, contributions, knockouts and fragile targets."""
 
-    tool, cls, step, results = "kinopt", "KinOpt", "kinases", KINOPT_DIR
+    tool, cls, step, results, part = "kinopt", "KinOpt", "kinases", KINOPT_DIR, "kinases"
 
     @property
     def activity(self) -> View:
@@ -702,7 +724,7 @@ class Kinases(_Tool):
 class TFs(_Tool):
     """TFOpt on the study folder: regulatory load, contributions, knockouts and the diagram."""
 
-    tool, cls, step, results = "tfopt", "TFOpt", "tfs", TFOPT_DIR
+    tool, cls, step, results, part = "tfopt", "TFOpt", "tfs", TFOPT_DIR, "tfs"
 
     @property
     def load(self) -> View:
@@ -733,8 +755,13 @@ def _model_reads(root: Path) -> list[Path]:
     return [root, *(p for p in (root / KINOPT_DIR, root / TFOPT_DIR) if p.is_dir())]
 
 
-class Model(ViewMixin):
+class Model(Registered, ViewMixin):
     """PhosKinTime on the study folder (`phoskintime.Model`): the fit, its tables and figures, and the lab."""
+
+    part = "model"
+
+    def _source(self, source):
+        return self.m if source == "obj" else super()._source(source)
 
     def __init__(self, study: Study, folder: Path | None = None, label: str = "model"):
         self.study = study
@@ -837,13 +864,18 @@ class Model(ViewMixin):
         return self.m.explore(**options)
 
 
-class Lab:
+class Lab(Registered):
     """`phoskintime.Model.lab` with the study's names. Each experiment is a View of the `sim.Result` (its
     `trajectories` table, with the unperturbed time course); `.plot(site)` draws one site or protein."""
+
+    part = "lab"
 
     def __init__(self, model: Model):
         self.model = model
         self.study = model.study
+
+    def _source(self, source):
+        return self.model.m.lab if source == "obj" else super()._source(source)
 
     def _target(self, name) -> str:
         return self.model._engine(name)[0]
@@ -851,6 +883,10 @@ class Lab:
     def _site(self, name) -> str:
         protein, psite = self.model._engine(name)
         return f"{protein}_{psite}" if psite else protein
+
+    def _wrap(self, label: str, got):
+        """A registry call's answer: a sim.Result (it has trajectories) as an experiment View, else as it is."""
+        return self._result(label, got) if hasattr(got, "trajectories") else got
 
     def _result(self, label: str, result) -> View:
         view = self.study.view(label, table=lambda: result.trajectories,
@@ -981,6 +1017,19 @@ class Rivals:
         self.study.shown.append(("table", "rivals", df))
         return df if top is None else df.head(top)
 
+    def overview(self) -> View:
+        """One row per model, the study's and the rivals' (`phoskintime.overview`: analysis summary_table)."""
+        models = {label: m for label, m in self._runs().items()}
+        table = tools.get("phoskintime", "overview").overview(models)
+        return self.study.view("rivals overview", table=lambda: table)
+
+    def help(self, print_it: bool = True) -> str:
+        from pktmodels import registry
+        text = registry.lines("rivals")
+        if print_it:
+            print(text)
+        return text
+
     def plot(self, site):
         """Each rival's fit of one site (or protein), from its trajectories, with the data."""
         from matplotlib.figure import Figure
@@ -1008,12 +1057,44 @@ class Rivals:
 
 
 # ==== gaps (phoskintime-ude) =========================================================================================
-class Gaps(ViewMixin):
+class Gaps(Registered, ViewMixin):
     """What the mechanism misses: phoskintime-ude's correction trained on the fitted run (`UDE.from_run(...).fit()`)."""
+
+    part = "gaps"
 
     def __init__(self, study: Study):
         self.study = study
         self.result = None
+        self.ude = None
+
+    def _source(self, source):
+        if source in ("result", "result_attr"):
+            return self._result()
+        if source == "ude":
+            return self._ude()
+        return super()._source(source)
+
+    def _petab(self, run) -> Path:
+        return self.folder / Path(run).name / "petab"
+
+    def _ude(self):
+        """The UDE of the run (kept from the fit, else `UDE.from_petab` on its export)."""
+        if self.ude is None:
+            run = self.study.model.run_dir
+            if run is None or not (self._petab(run) / "problem.yaml").is_file():
+                raise RuntimeError("no correction yet; call study.gaps.fit() first")
+            self.ude = tools.get("phoskintime_ude", "UDE.from_petab").UDE.from_petab(self._petab(run))
+        return self.ude
+
+    def _ids_for(self, entry, name, table=None):
+        """PEtab observableIds of the table that carry a site's or protein's PhosKinTime id (X_<accession>_<psite>)."""
+        protein, psite = self.study.names.to_engine(self.study.resolve(name))
+        key = pkt.sbml_id(f"{protein}_{psite}" if psite else protein)
+        column = table["observableId"] if table is not None else self._result().predictions["observableId"]
+        ids = sorted({str(o) for o in column if key in str(o)})
+        if not ids:
+            raise KeyError(f"{name}: no observableId of the correction carries {key}")
+        return ids
 
     @property
     def folder(self) -> Path:
@@ -1031,9 +1112,10 @@ class Gaps(ViewMixin):
         out = self.folder / "result"
         if not again and self.study.steps.unchanged("gaps", [run], settings, [out / "reactions.tsv"]):
             return self
-        petab = self.folder / Path(run).name / "petab"
+        petab = self._petab(run)
         model = ude.UDE.from_petab(petab) if (petab / "problem.yaml").is_file() else \
             ude.UDE.from_run(run, petab, project_dir=self.study.root)
+        self.ude = model
         self.result = model.fit(reactions, **options)
         self.result.save(out)
         self.study.steps.done("gaps", [run], settings, [out / "reactions.tsv"])
@@ -1045,22 +1127,11 @@ class Gaps(ViewMixin):
             out = self.folder / "result"
             if not (out / "reactions.tsv").is_file():
                 raise RuntimeError("no correction yet; call study.gaps.fit() first")
-            self.result = self._reopen(out)
+            self.result = tools.get("phoskintime_ude", "Result.open").Result.open(out)    # nothing is retrained
         return self.result
-
-    @staticmethod
-    def _reopen(out: Path):
-        """The saved result's tables in phoskintime-ude's `Result` (it has no loader: FACADE_LOG gap), without the
-        network weights, which only a new fit uses."""
-        import json
-        ude = tools.get("phoskintime_ude")
-        Result = getattr(ude, "Result", None) or __import__("phoskintime_ude.result", fromlist=["Result"]).Result
-        tsv = lambda n: pd.read_csv(out / f"{n}.tsv", sep="\t")   # noqa: E731
-        return Result(correction=None, history=tsv("history"), predictions=tsv("predictions"),
-                      reactions=tsv("reactions"), summary=json.loads((out / "summary.json").read_text()),
-                      settings=json.loads((out / "settings.json").read_text()))
 
     def _view(self) -> View:
         return self.study.view("model gaps", table=lambda: self._result().reactions,
                                plot=lambda top=10: self._result().figure(top=top),
                                summary=lambda: "gaps: " + ", ".join(f"{k}={v}" for k, v in self._result().summary.items()))
+

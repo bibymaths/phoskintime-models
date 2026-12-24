@@ -25,7 +25,8 @@ jobs:
       # study init -> map -> check, failing on any warning
       - run: uv run --locked --extra dev python tools/study_smoke.py
       # examples/my_study.py top to bottom, as written, on stand-ins of the tools' unreleased Python classes
-      - run: uv run --locked --extra dev python tools/run_my_study.py
+      - run: uv run --locked --extra dev python tools/build_gallery.py --check
+      - run: uv run --locked --extra dev python tools/run_my_study.py --gallery
   guide-tools:
     name: guide-tools
     runs-on: ubuntu-latest

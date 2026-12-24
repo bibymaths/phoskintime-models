@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 requires-python = "==3.14.*"        # phoskintime 0.7.x requires exactly 3.14
-dependencies = ["phoskintime==0.7.2", "pandas", "openpyxl", "tomlkit", "ptmweave>=0.3.0"]
+dependencies = ["phoskintime==0.7.2", "pandas", "openpyxl", "tomlkit", "ptmweave>=0.3.1"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"

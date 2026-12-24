@@ -1283,7 +1283,7 @@ requires-dist = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "phoskintime", specifier = "==0.7.2" },
-    { name = "ptmweave", specifier = ">=0.3.0" },
+    { name = "ptmweave", specifier = ">=0.3.1" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "tomlkit" },
 ]
@@ -1456,7 +1456,7 @@ wheels = [
 
 [[package]]
 name = "ptmweave"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
@@ -1466,9 +1466,9 @@ dependencies = [
     { name = "pyarrow" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/09/16/843a2726867bdbc5895a4aee80d360b1bdcf525014e3a9ca795f9e1638a4/ptmweave-0.3.0.tar.gz", hash = "sha256:8ac1574906cd263910a780694cbe45883a26c978d60617592ef1aa6757cc59f9", size = 210516, upload-time = "2026-12-22T12:30:27.243Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/e6/c519ed283ab117100b74f1488cf17bd0688daf104283e3833c3d47d55382/ptmweave-0.3.1.tar.gz", hash = "sha256:4aa231b04073020547ce102bc51c14f4ad82358c5b1e14de2fa7ab2ef6c539a7", size = 212334, upload-time = "2026-12-24T02:08:36.599Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/20/56/c19f2efc87ba7f23a32f9da609b19c21cf8c18082df8986deff9526d11c9/ptmweave-0.3.0-py3-none-any.whl", hash = "sha256:0402a99a439f45074378ffe57a5a088de412a117d14a9a501de0f3ef04c658a6", size = 70505, upload-time = "2026-12-22T12:30:26.104Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/16/2bd5cb48b18a333b74d5bf72d674201e4f51909c2935c2738ca0a87956b3/ptmweave-0.3.1-py3-none-any.whl", hash = "sha256:29ef64f86915a1e17eb64b408a49aeac0803dfff034ce4777ce92c973a9cbd85", size = 72123, upload-time = "2026-12-24T02:08:35.565Z" },
 ]
 
 [[package]]
