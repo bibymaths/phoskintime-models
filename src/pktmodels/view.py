@@ -1,0 +1,146 @@
+"""One small View around every result of a `Study`: `.table(top=None)`, `.plot(...)`, `.save(path)`, `.summary()`.
+
+A View holds functions, not copies: `.table()` calls the tool's function that makes the table, `.plot()` the one
+that draws the figure, each time. A View only has the words that make sense for its result; another word raises
+`NotForThis` with one sentence that says what the result has. The four words are written here and nowhere else in the
+ecosystem.
+
+`.save(path)`: the suffix picks the format. Tables: .csv .tsv .xlsx .json .html; figures: .png .svg .pdf .jpg; text:
+.md .txt. A result with a table and a figure saves the one the suffix names.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+TABLE_SUFFIXES = (".csv", ".tsv", ".xlsx", ".json", ".html")
+FIGURE_SUFFIXES = (".png", ".svg", ".pdf", ".jpg")
+TEXT_SUFFIXES = (".md", ".txt")
+
+
+class NotForThis(TypeError):
+    """A word that makes no sense for this result (a figure has no table, a table no figure)."""
+
+
+class View:
+    """A result: a table, a figure, a text, or some of them.
+
+    Args:
+        name: what it is, for messages and the report ("kinase activity").
+        table: a function returning a pandas DataFrame (it may take keyword arguments: `.table(top, **kw)`).
+        plot: a function returning a matplotlib Figure (`.plot(*args, **kw)` passes them on).
+        text: a function returning a str (equations, an explanation, a summary).
+        summary: a function returning a str for `.summary()`; default: made from the table or the text.
+        on_figure: called with each figure `.plot()` returns (the Study collects them for its report).
+        on_table: called with (name, DataFrame) for each table `.table()` returns.
+    """
+
+    def __init__(self, name: str, *, table=None, plot=None, text=None, summary=None, on_figure=None, on_table=None):
+        self.name = name
+        self._table, self._plot, self._text, self._summary = table, plot, text, summary
+        self._on_figure, self._on_table = on_figure, on_table
+
+    def __repr__(self) -> str:
+        has = [w for w, f in (("table", self._table), ("plot", self._plot), ("text", self._text)) if f is not None]
+        return f"<View {self.name}: {', '.join(has) or 'nothing'}>"
+
+    def __str__(self) -> str:
+        return self.text() if self._text is not None else repr(self)
+
+    def _has(self) -> str:
+        words = [w for w, f in (("a table", self._table), ("a figure", self._plot), ("a text", self._text)) if f]
+        return " and ".join(words) or "nothing"
+
+    # ---- the four words -------------------------------------------------------------------------------------------
+    def table(self, top: int | None = None, **options):
+        """The table as a pandas DataFrame; `top`: its first rows only (the tool's order is kept)."""
+        if self._table is None:
+            raise NotForThis(f"{self.name} is {self._has()}, not a table; use .plot() or .save()")
+        df = self._table(**options)
+        if self._on_table is not None:
+            self._on_table(self.name, df)
+        return df if top is None else df.head(int(top))
+
+    def plot(self, *args, **options):
+        """The figure as a matplotlib Figure (made without pyplot; nothing is shown)."""
+        if self._plot is None:
+            raise NotForThis(f"{self.name} is {self._has()}, not a figure; use .table() or .save()")
+        fig = self._plot(*args, **options)
+        if self._on_figure is not None:
+            self._on_figure(self.name, fig)
+        return fig
+
+    def text(self) -> str:
+        """The text (equations, an explanation)."""
+        if self._text is None:
+            raise NotForThis(f"{self.name} is {self._has()}, not a text; use .table() or .plot()")
+        return self._text()
+
+    def summary(self, print_it: bool = True) -> str:
+        """A few lines about the result, printed unless `print_it=False`; returned either way."""
+        if self._summary is not None:
+            text = self._summary()
+        elif self._table is not None:
+            df = self._table()
+            text = f"{self.name}: {len(df)} rows, {df.shape[1]} columns ({', '.join(map(str, df.columns[:8]))}" \
+                   f"{', ...' if df.shape[1] > 8 else ''})"
+        elif self._text is not None:
+            lines = self._text().splitlines()
+            text = "\n".join([f"{self.name}:", *lines[:10], *(["..."] if len(lines) > 10 else [])])
+        else:
+            text = f"{self.name}: a figure; .plot() draws it"
+        if print_it:
+            print(text)
+        return text
+
+    def save(self, path, *args, **options) -> Path:
+        """Write the result to `path`; the suffix picks the format (module docstring). Returns the Path.
+
+        `args` and `options` go to `.plot()` for a figure (`.save("fit.png", site)`) and to `.table()` otherwise."""
+        path = Path(path)
+        suffix = path.suffix.lower()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if suffix in FIGURE_SUFFIXES:
+            self.plot(*args, **options).savefig(path, dpi=150)
+        elif suffix in TEXT_SUFFIXES and self._text is not None:
+            path.write_text(self.text(), encoding="utf-8")
+        elif suffix in TABLE_SUFFIXES or suffix in TEXT_SUFFIXES:
+            df = self.table(**options)
+            if suffix == ".csv":
+                df.to_csv(path, index=False)
+            elif suffix == ".tsv":
+                df.to_csv(path, sep="\t", index=False)
+            elif suffix == ".xlsx":
+                df.to_excel(path, index=False)
+            elif suffix == ".json":
+                df.to_json(path, orient="records", indent=1)
+            elif suffix == ".html":
+                path.write_text(df.to_html(index=False), encoding="utf-8")
+            else:
+                path.write_text(df.to_csv(sep="\t", index=False), encoding="utf-8")
+        else:
+            raise NotForThis(f"{path.name}: unknown suffix {suffix!r}; {self.name} saves as "
+                             f"{', '.join(self._suffixes())}")
+        return path
+
+    def _suffixes(self) -> list[str]:
+        return [*(TABLE_SUFFIXES if self._table else ()), *(FIGURE_SUFFIXES if self._plot else ()),
+                *(TEXT_SUFFIXES if self._text or self._table else ())]
+
+
+class ViewMixin:
+    """A step of a Study answers the four words with its main View (`_view()`)."""
+
+    def _view(self) -> View:  # pragma: no cover - every step defines it
+        raise NotImplementedError
+
+    def table(self, top: int | None = None, **options):
+        return self._view().table(top, **options)
+
+    def plot(self, *args, **options):
+        return self._view().plot(*args, **options)
+
+    def save(self, path, *args, **options) -> Path:
+        return self._view().save(path, *args, **options)
+
+    def summary(self, print_it: bool = True) -> str:
+        return self._view().summary(print_it)

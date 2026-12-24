@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""CI: run examples/my_study.py top to bottom, as written, in a new folder with the invented raw files.
+
+The tools' Python classes (phoskintime.Model, kinopt.KinOpt, tfopt.TFOpt, ptmcurve, ptmweave's Network.regulators
+and .around, phoskintime-ude) are not released yet, so they are replaced by the stand-ins of tests/standins.py, which
+have the same shapes and compute nothing that is a fit. phoskintime's study folders, id mapping (`ptmweave map`,
+offline with the invented mapping table) and model families are the released ones.
+
+    python tools/run_my_study.py [FOLDER]      # default: a temporary folder
+"""
+import os, runpy, shutil, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    work = Path(argv[0]) if argv else Path(tempfile.mkdtemp(prefix="my_study-"))
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(ROOT / "examples" / "raw", work / "raw", dirs_exist_ok=True)
+    shutil.copy(ROOT / "examples" / "my_study.py", work / "my_study.py")
+    os.environ.setdefault("MPLBACKEND", "Agg")
+    os.environ["PKTMODELS_MAPPING"] = str(work / "raw" / "mapping.csv")
+    sys.path.insert(0, str(ROOT / "tests"))
+    import standins
+    standins.install()
+    os.chdir(work)
+    print(f"my_study: running in {work} on stand-ins (not fits)", flush=True)
+    runpy.run_path(str(work / "my_study.py"), run_name="__main__")
+    for need in ("studies/il2/data.xlsx", "studies/il2/ids.csv", "studies/il2/network/manifest.json", "il2.html",
+                 "il2_equations.md", "il2/report.html"):
+        if not (work / need).is_file():
+            print(f"my_study: {need} was not written", file=sys.stderr)
+            return 1
+    print("my_study: ran top to bottom", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

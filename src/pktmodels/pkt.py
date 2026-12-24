@@ -57,3 +57,22 @@ def kinase_drive():
     """The library's kinase-drive class (`model.kinase_drive.KinaseDrive`), for the drive-shape tests."""
     from phoskintime.networkmodel.model.kinase_drive import KinaseDrive
     return KinaseDrive
+
+
+def facade():
+    """The `phoskintime` package, for `phoskintime.Model` and `phoskintime.compare` (the facade; `pktmodels.tools`
+    checks that the installed release has them)."""
+    import phoskintime
+    return phoskintime
+
+
+def study_convert():
+    """`phoskintime.study.convert`: the value types and time units a study folder declares, and their spellings."""
+    from phoskintime.study import convert
+    return convert
+
+
+def sbml_id(name: str) -> str:
+    """A name as PhosKinTime writes it in SBML ids (`networkmodel.sim.model.sbml_id`): observables, lab variables."""
+    from phoskintime.networkmodel.sim.model import sbml_id as _sbml_id
+    return _sbml_id(name)

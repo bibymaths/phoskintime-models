@@ -14,6 +14,12 @@ Works with phoskintime 0.7.2 and ptmweave 0.3.0, both from PyPI.
 - Run specs need `[network]`; the specs in `runs/` are records of earlier runs and are not built any more.
 
 ### Added
+- `pktmodels.Study(folder, title=None)`: one class over a study folder, from raw files to a tested model
+  (`docs/python.md`, `examples/my_study.py`). It calls the tools' own functions (ptmcurve, ptmweave, KinOpt, TFOpt,
+  PhosKinTime, phoskintime-ude) and adds no science. Every result is a `View` with `.table()`, `.plot()`, `.save()`,
+  `.summary()`; names such as "STAT5A Y694" are resolved through the study's `ids.csv`; a finished step is skipped
+  when the sha256 of what it read and its settings are unchanged. Needs the tools' facade releases; until then CI runs
+  the example on stand-ins (`tools/run_my_study.py`, `tests/standins.py`). The CLI is unchanged.
 - A guide to the whole ecosystem (`docs/guide/`): from a paper to results with one script or notebook (`examples/guide/`). Its fits,
   notebook and examples are run by the tests.
 - `fetch` reads protein and mRNA series and replicates (ChronosPTM API 1.2), and writes `ids_input.csv` and `ids.csv`.

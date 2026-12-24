@@ -24,6 +24,8 @@ jobs:
       - run: uv run --locked --extra dev pkt-models verify
       # study init -> map -> check, failing on any warning
       - run: uv run --locked --extra dev python tools/study_smoke.py
+      # examples/my_study.py top to bottom, as written, on stand-ins of the tools' unreleased Python classes
+      - run: uv run --locked --extra dev python tools/run_my_study.py
   guide-tools:
     name: guide-tools
     runs-on: ubuntu-latest

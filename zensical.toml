@@ -25,6 +25,7 @@ nav = [
     { "Predict and plan" = "guide/predict.md" },
     { "What it cannot tell you" = "guide/limits.md" },
   ] },
+  { "Use it from Python" = "python.md" },
   { "Flow" = "FLOW.md" },
   { "Contracts" = "CONTRACTS.md" },
   { "Licensing" = "LICENSING.md" },

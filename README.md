@@ -59,6 +59,15 @@ These repositories take a published time course to a fitted model that can be op
 The order of work: curated series → study pack → chronosptm → fetch → study folder (data, mechanism, network) → phoskintime fit → run bundle → registration and viewer.
 Study data stay under their publishers' licences; the code licence of a repository does not cover them.
 
+From Python, one class over a study folder connects all the tools ([Use it from Python](docs/python.md)):
+
+```python
+from pktmodels import Study
+study = Study("studies/il2", title="IL-2 signalling")
+study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
+study.kinases.fit(); study.kinases.activity.plot(top=10)
+```
+
 ## Layout
 
 | path | content |
@@ -67,7 +76,7 @@ Study data stay under their publishers' licences; the code licence of a reposito
 | `private/` | never in git: see below |
 | `runs/` | run specs (`<id>.toml`) |
 | `licences/` | per-study licence records |
-| `src/pktmodels/` | `pkt-models` CLI: pack, fetch, build, register, export-public, verify |
+| `src/pktmodels/` | `pkt-models` CLI: pack, fetch, build, register, export-public, verify; `pktmodels.Study` (`facade.py`) |
 | `docs/` | flow, contracts, licensing, gaps, worked example, viewing a run |
 | `tools/` | brand generator, public-safety check |
 | `CLAUDE.md`, `.claude/` | rules and skills for working with Claude Code |

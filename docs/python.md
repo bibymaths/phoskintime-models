@@ -1,0 +1,135 @@
+# Use it from Python
+
+`pktmodels.Study` is one class over a study folder. It connects the tools of the ecosystem (ptmcurve, ptmweave,
+KinOpt, TFOpt, PhosKinTime, phoskintime-ude) and adds no science: each line calls the tool's own function and gives
+back a plain result.
+
+!!! warning "Until the tools release their Python classes"
+    `phoskintime.Model`, `kinopt.KinOpt`, `tfopt.TFOpt`, the `ptmcurve` Python package, ptmweave's
+    `Network.regulators` / `.around` and phoskintime-ude's `Result.figure` are on the tools' `feat/facade` branches.
+    Until they are released, a step that needs one says which release to install. CI runs the script below on
+    stand-ins with the same shapes (`tools/run_my_study.py`, `tests/standins.py`); their numbers are **not fits**,
+    and the report says that stand-ins were used.
+
+## The script
+
+This is `examples/my_study.py`; CI runs it top to bottom on the invented files of `examples/raw/`
+(`python tools/run_my_study.py`). Run it again and every finished step is skipped, and says so.
+
+```python
+from pktmodels import Study
+
+SITE, KINASE = "STAT5A Y694", "JAK1"
+study = Study("studies/il2", title="IL-2 signalling")
+
+# data
+study.data.add("phospho", "raw/sites.txt", design="raw/design.tsv")
+study.data.add("protein", "raw/protein.csv", unit="min", values="linear_fc")
+study.data.add("mrna", "raw/rna.csv", unit="h", values="linear_fc")
+study.data.plot()
+
+# what moves?
+study.curves.fit()
+study.curves.plot(SITE)
+study.curves.velocity.plot(SITE)
+study.curves.changing(q=0.05).table(top=20)
+
+# who could cause it?
+study.network.build(predicted=True)
+study.network.summary()
+study.network.regulators(SITE).table()
+study.network.around(KINASE).plot()
+
+# who does cause it?
+study.kinases.fit()
+study.kinases.activity.plot(top=10)
+study.kinases.contributions.plot(SITE)
+study.kinases.knockouts.plot()
+study.kinases.fragile.table(top=10)
+study.tfs.fit()
+study.tfs.load.plot(top=10)
+study.tfs.diagram.plot()
+
+# how does it work?
+study.model.explain()
+study.model.fit(likelihood="log_fc_gaussian")
+study.model.plot()
+study.model.equations.save("il2_equations.md")
+study.model.parameters.table()
+study.model.sensitivity.plot(SITE)
+study.model.steady_state.table()
+
+# is there a better mechanism?
+rivals = study.rivals("sequential", "combinatorial", "saturation")
+rivals.fit()
+rivals.table()
+rivals.plot(SITE)
+
+# what if?
+lab = study.model.lab
+lab.knockout(KINASE).plot(SITE)
+lab.inhibit(KINASE, 0.8).plot(SITE)
+lab.dose_response(KINASE).plot(SITE)
+lab.pulse(KINASE, off=30, tau=5).plot(SITE)
+lab.cut(KINASE, SITE).plot(SITE)
+
+# what to measure next, and what does the model miss?
+lab.next_experiment().table()
+study.gaps.fit()
+study.gaps.plot(top=10)
+
+# show it, share it
+study.report("il2.html")
+study.export("il2/")
+study.bundle()
+study.explore()
+```
+
+## Results: four words
+
+Every table and figure is a `View` with the same four words:
+
+| word | gives |
+|---|---|
+| `.table(top=None)` | a pandas DataFrame (its first `top` rows) |
+| `.plot(...)` | a matplotlib Figure, made without pyplot: nothing is shown and the backend is left alone |
+| `.save(path)` | a file; the suffix picks the format (`.csv .tsv .xlsx .json .html`, `.png .svg .pdf`, `.md .txt`) |
+| `.summary()` | a few lines of text, printed and returned |
+
+A word that makes no sense for a result says so in one sentence: `study.kinases.fragile.plot()` raises
+`NotForThis: fragile targets is a table, not a figure; use .table() or .save()`.
+
+## Names
+
+`"STAT5A Y694"`, `"STAT5A_Y694"`, `"JAK1"` and the canonical ids (`P42229-Y-694-phospho`, `P23458`) all work. They
+are resolved in one place, through the study's `ids.csv` (what `phoskintime study map` wrote with `ptmweave map`) and
+the network's node table, and each tool gets its own ids: PhosKinTime gets `P42229` and `Y_694`. A name that matches
+nothing lists the closest ones; nothing is guessed. The ids are mapped (`phoskintime.study.map_ids`) before the
+first step that needs them, and again only when the data change.
+
+## The steps
+
+| attribute | tool | what it calls |
+|---|---|---|
+| `study.data` | PhosKinTime's study folder | `.add(layer, file, unit=, values=, design=None)` writes the layer's sheet and `meta` row as `phoskintime study init` lays them out; with `design`, `ptmcurve.convert` reads the instrument file first. Units and values are written as they are: PhosKinTime converts them. `.from_chronosptm(key, api=...)` is `pkt-models fetch`. |
+| `study.curves` | ptmcurve | `ptmcurve.smooth` (its options, its defaults); `.velocity` (`velocity_mean`, `velocity_sd`), `.changing(q)` (`stats.csv` `q_mod_f <= q`) |
+| `study.network` | ptmweave | `ptmweave.build` on the data's ids (`predicted=True` adds the Kinase Library: CC BY-NC-SA 3.0, ptmweave warns), `.regulators(name)`, `.around(name)` |
+| `study.kinases` | KinOpt | `kinopt.KinOpt(folder).fit()`; `.activity`, `.contributions`, `.knockouts`, `.fragile` |
+| `study.tfs` | TFOpt | `tfopt.TFOpt(folder).fit()`; `.load`, `.contributions`, `.knockouts`, `.diagram` |
+| `study.model` | PhosKinTime | `phoskintime.Model(folder).fit(likelihood=, posterior=, priors=)`; `.explain()`, `.equations`, `.parameters`, `.sensitivity`, `.steady_state`, `.lab` |
+| `study.rivals(*families)` | PhosKinTime | one study folder per family of `api.presets()` next to the study, same data, network and settings, the study's own `[[observables]]`; `.table()` is `phoskintime.compare` |
+| `study.gaps` | phoskintime-ude | `UDE.from_run(run).fit()`; `.plot(top=10)` is `Result.figure` |
+
+`study.report(file)` writes one HTML file with the session's tables and figures, the sha256 of the study's files and
+the tools' versions. `study.export(folder)` adds the model's standards export (`api.export_standards`) and the tables
+and figures as files; `study.bundle()` is `api.make_bundle`, and registering a bundle is still
+`pkt-models register`, with its checks. `study.explore()` opens PhosKinTime's app.
+
+## What it does not do
+
+- It does not decide anything a tool decides: no default, bound, prior or unit of its own. `lab.pulse` needs `off`
+  and `tau` because PhosKinTime has no default time scale.
+- A skipped step is skipped because the files it read and its settings hash the same; that says nothing about
+  whether the model is right. A run on invented data or on stand-ins validates nothing.
+- Intensities need a baseline: `study.data.add(..., baseline=0)`. Without one the step says so and PhosKinTime
+  refuses the layer.
