@@ -46,6 +46,13 @@ records: a ptmcurve kinase drive (an input, not observed; ids and origin only), 
 
 Not rechecked on 0.8.0: P-8, P-9/P-13, P-10, P-12, P-15, P-22 and W-10 below.
 
+**P-28 (packaging, not phoskintime's code): the CellML export needs `libxml2.so.2`, which Ubuntu 26.04 no longer
+ships.** libcellml's wheel links that soname; a newer distribution has only a higher one. phoskintime's error says so
+and names the pixi activation that links it. On GitHub's `ubuntu-latest` (26.04 since December 2026) `study.export`
+stops there, so the CI job that runs `examples/my_study.py` on the released tools runs on `ubuntu-24.04`. Proposed for
+phoskintime: say in the install docs which systems lack the soname, or make CellML optional in `export_standards`. Every
+other export works without it.
+
 ## phoskintime 0.7.6
 
 Checked on 2026-12-24 when the kit moved from 0.7.2 to 0.7.6 (PyPI), by running the guide's examples and
