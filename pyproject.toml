@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "phoskintime-models"
-version = "0.2.0"
+version = "0.3.0"
 description = "Fitted PhosKinTime models, each tied to the chronosptm data it was fitted to: registry, run cards, bundles."
 readme = "README.md"
 license = "BSD-3-Clause"

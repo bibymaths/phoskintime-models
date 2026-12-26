@@ -1,7 +1,7 @@
 # Changelog
 All notable changes are listed here, newest first.
 
-## Unreleased
+## [0.3.0] - 2026-12-26
 
 ### Added
 - `pkt-models release-model <run id> --out DIR`: a registered, fitted run as a model record (format
