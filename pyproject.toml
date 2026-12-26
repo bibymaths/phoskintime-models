@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "phoskintime-models"
-version = "0.2.0"
+version = "0.3.0"
 description = "Fitted PhosKinTime models, each tied to the chronosptm data it was fitted to: registry, run cards, bundles."
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -21,7 +21,7 @@ classifiers = [
 ]
 requires-python = "==3.14.*"        # phoskintime 0.8.x requires exactly 3.14
 # pydot: TFOpt's diagram (it also needs Graphviz's dot); not tfopt[viz], which caps setuptools below 81
-dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.5.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt>=0.4.0", "pydot>=4.0.1"]
+dependencies = ["phoskintime==0.8.0", "pandas", "openpyxl", "tomlkit", "rich", "ptmweave>=0.5.0", "ptmcurve>=0.6.0", "phoskintime-ude>=0.2.0", "kinopt>=0.14.0", "tfopt>=0.4.0", "pydot>=4.0.1", "jsonschema"]
 
 [project.urls]
 Homepage = "https://github.com/bibymaths/phoskintime-models"
@@ -41,6 +41,12 @@ pkt-models = "pktmodels.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/pktmodels"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"schema" = "pktmodels/schema"        # schema/phoskintime-model-1.schema.json, for release.py when installed
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# live: needs the network (sandbox.zenodo.org); run with `pytest -m live`, skipped otherwise
+markers = ["live: talks to a real server (sandbox.zenodo.org, PyPI); skipped unless -m live"]
+addopts = "-m 'not live'"
 

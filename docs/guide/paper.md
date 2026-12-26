@@ -32,6 +32,19 @@ its supplement before you store or share anything ([licensing](../LICENSING.md))
     `fetch` writes `data.xlsx`, `ids_input.csv` and `ids.csv`. Continue with a run spec and `pkt-models build`, as
     [the flow](../FLOW.md) describes; that way also gives you a registered model with a licence record.
 
+=== "From phoskintime-studies"
+
+    Use this when the study is curated and published in
+    [phoskintime-studies](https://github.com/bibymaths/phoskintime-studies): a version (`Id@vN`) with its own DOI, data,
+    network and settings. `Example2026@v1` stands for one:
+
+    ```bash
+    pkt-models fetch --study Example2026@v1 --out private/fetched/Example2026
+    ```
+
+    `fetch` checks the bundle's sha256 against the studies' index and drafts `licences/Example2026.toml`; the run spec
+    then names the version with `[run] study = "Example2026@v1"` instead of a study key ([the flow](../FLOW.md)).
+
 === "By hand"
 
     Make a study folder and fill its `data.xlsx` ([Data](data.md)):
@@ -119,4 +132,5 @@ phoskintime bundle verify results/inhibits_KINA/inhibits_KINA.pkt.zip
 ```
 
 The bundle contains your input data, so sharing it shares the data. To register the model with its licence record, use
-`pkt-models register`; it is private unless you ask otherwise ([the flow](../FLOW.md)).
+`pkt-models register`; it is private unless you ask otherwise ([the flow](../FLOW.md)). A registered run is shared as a model record
+that anyone can simulate: [share and reproduce](share.md).

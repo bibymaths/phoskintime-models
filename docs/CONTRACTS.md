@@ -1,6 +1,6 @@
 # Contracts (the points where the repos must agree)
 
-PhosKinTime side: 0.7.2 and its [CONTRACTS.md](https://github.com/bibymaths/phoskintime/blob/v0.7.2/docs/ecosystem/CONTRACTS.md), which wins where the two differ.
+PhosKinTime side: 0.8.0 and its [CONTRACTS.md](https://github.com/bibymaths/phoskintime/blob/v0.8.0/docs/ecosystem/CONTRACTS.md), which wins where the two differ.
 
 ChronosPTM side: API 1.1 (chronosptm `da033c8` or later; `/health` reports `api_version`). Its own page on what this kit
 reads is `docs/fetch_contract.md` in the chronosptm repository.
@@ -28,3 +28,25 @@ Reconstruction caveat: log2 of a ratio of medians is not invertible to a *raw* v
 | item | ChronosPTM | kit | rule |
 |---|---|---|---|
 | licence | none (proposed: `license`, `redistribute` in study metadata) | run card `licence` block | `licences/<key>.toml`; gates `export-public` and `register --public`; the attribution goes on the card and into `DATA_LICENSE.md` |
+
+phoskintime-studies side: the index `phoskintime-study-index/1` and the bundle `phoskintime-study/1`
+(phoskintime-studies `7ee0d3f`). The kit copies their resolution logic and does not import that repository.
+
+| item | phoskintime-studies | kit | rule |
+|---|---|---|---|
+| study version | `<Id>@v<n>`, a Zenodo record with one `<Id>-v<n>.zip`; `index.json` lists DOI, sha256, md5, size, stage, licence | `[run] study = "Id@vN"`; `data_ref.json` `"source": "phoskintime-studies"` | the bundle's sha256 and md5 must be the index's; entries outside `<Id>/`, links and `..` are refused before anything is written |
+| data | `data.xlsx` (curated, values as the authors gave them), `study.toml` `[[layers]]` | the fetched `data.xlsx`, byte for byte | no unit change, no imputation; a study whose layers mix time units is refused |
+| settings | `config.toml` with `study.toml` `[[deviations]]` | the bundle's `config.toml` | a published deviation stays unless the run spec states the key; the card lists which were kept and which overridden |
+| licence | `[paper] licence`, `[bundle] licence`, network licences in `study.toml` | `licences/<Id>.toml`, drafted by `fetch` | `numeric_values_ok` and `redistribute_data` are the owner's; public registration needs the published zenodo.org index |
+| community | its index lists every record of its Zenodo community and stops on one that holds no `<Id>-v<n>.zip` | model records carry the keyword `phoskintime-model` and never a file named like a study bundle | until the index skips model records (GAPS P-29), `zenodo draft` refuses that community on zenodo.org |
+
+Model records (this kit's own format, `phoskintime-model/1`, `schema/phoskintime-model-1.schema.json`):
+
+| item | rule |
+|---|---|
+| one record per run | a registered run's record never changes; a new fit is a new run id and a new record |
+| file | one `<run id>-model-v1.zip` per Zenodo record; its sha256 in the description as `sha256 <code>…</code>`; Zenodo's md5 checked on download |
+| level | data only when registered public and the licence record, read again at release, lets them be redistributed; otherwise no bundle, no PEtab, no observed points |
+| network | by reference: manifest, licences and hashes, never the edges; the SBML holds the reactions the fit used |
+| environment | `uv.lock` pins phoskintime as the kit ran it; `simulate.py --check` compares with `expected/` within rtol 1e-5, atol 1e-8 |
+| register | `models/releases.json`: host, DOI, state, card sha256, `FILES.sha256` sha256, zip sha256; sandbox records in `releases.sandbox.json` (not in git) |

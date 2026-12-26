@@ -150,6 +150,18 @@ Found on 2026-12-24 by running `examples/my_study.py` on the released tools (`to
 A network with predicted edges (`kinase_library`, through ptmlink) was built from public ids: 43 predicted edges for two sites at
 percentile 95 or more. It was not fitted.
 
+## phoskintime-studies (at `7ee0d3f`)
+
+**P-29: the studies' index cannot share its community with model records.** `tools/index.py build` takes every record
+of the community (`GET /api/records?communities=ID&all_versions=true`) and calls `entry()` on each one. A record without
+exactly one file named like `<Id>-v<n>.zip` (`BUNDLE`) raises `ValueError: ... 0 bundle files`, and the build stops
+with "not indexed" and writes nothing. The owner chose the studies' community for the model records (2026-12-26), so one
+published model record would stop every later index build. Proposed for phoskintime-studies: in `build`, skip a record
+that holds no `<Id>-v<n>.zip` file and carries the keyword `phoskintime-model` (or the resource type the model records
+use), and say how many were skipped; keep failing on a record that holds a bundle and fails a check. Until then,
+`pkt-models zenodo draft` refuses the studies' community on zenodo.org unless told the index skips model records
+(`docs/decisions.md`).
+
 ## This kit
 
 - A bundle records the hashes of its study folder but no study key. `register` compares the run id with the bundle, the study

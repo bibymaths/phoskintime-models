@@ -19,3 +19,6 @@ fetched/
 # Built documentation site
 site/
 .cache/
+
+# Test records of sandbox.zenodo.org (pkt-models zenodo draft --sandbox): not in git, as in phoskintime-studies
+models/releases.sandbox.json

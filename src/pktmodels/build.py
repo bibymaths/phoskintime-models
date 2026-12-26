@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import tomlkit
 from . import fetch as F, weave
+from . import studies
 from .util import ROOT, sha256_file
 
 PRIORS = {"linear_fc_mse": "priors_lognormal.toml", "log_fc_gaussian": "priors_likelihood.toml"}
@@ -35,7 +36,7 @@ def exports_setting(spec: dict) -> str:
 
 
 # every table of a run spec and its keys; [fit] and [network] check their own, [config] is checked in settings()
-SPEC_KEYS = {"run": {"id", "study_key", "kinase", "gene"}, "model": {"mechanism"}, "prescribed": {"protein_pool", "drive"},
+SPEC_KEYS = {"run": {"id", "study_key", "study", "kinase", "gene"}, "model": {"mechanism"}, "prescribed": {"protein_pool", "drive"},
              "prescribed.drive": {"node", "condition", "kind", "k_per_min", "grid_min", "note", "study_key", "ptm_id"}}
 
 
@@ -55,6 +56,32 @@ def check_spec(spec: dict) -> None:
         for table in tables:
             if unknown := sorted(set(table) - SPEC_KEYS[name]):
                 raise ValueError(f"[{name}] unknown key(s) {unknown}")
+    run = spec.get("run", {})
+    if ("study_key" in run) == ("study" in run):
+        raise ValueError("[run] give exactly one data source: study_key (a ChronosPTM study) or study (a "
+                         "phoskintime-studies version, such as \"Russier2025@v1\")")
+    if "study" in run:
+        studies.parse(run["study"])
+        if spec.get("prescribed"):
+            raise ValueError("[prescribed] with [run] study: a study version's data are used as published; prescribed "
+                             "inputs are not supported for it yet (docs/decisions.md)")
+
+
+def study_key(spec: dict) -> str:
+    """The key of the run's study: ChronosPTM's study key, or the id of a phoskintime-studies version. Licence records
+    and the register are filed under it."""
+    run = spec["run"]
+    return run["study_key"] if "study_key" in run else studies.parse(run["study"])[0]
+
+
+def mechanism_file(spec: dict, root=ROOT, fetched=None) -> Path:
+    """The run's mechanism: [model] mechanism, or, for a study version without one, the bundle's mechanism.toml."""
+    named = (spec.get("model") or {}).get("mechanism")
+    if named:
+        return Path(root) / named
+    if "study" in spec.get("run", {}) and fetched is not None:
+        return studies.study_folder(fetched) / "mechanism.toml"
+    raise ValueError("the run spec needs [model] mechanism (a study version without one uses its bundle's)")
 
 
 def drives(spec: dict) -> list[dict]:
@@ -73,6 +100,8 @@ def drives(spec: dict) -> list[dict]:
 def network_spec(spec: dict) -> dict:
     """[network]: exactly one of none = true, path = "<folder>", or sources + min_evidence [+ expand] (ptmweave build)."""
     n = spec.get("network")
+    if not n and "study" in spec.get("run", {}):
+        return {"kind": "bundle"}                       # a study version brings its network/
     if not n:
         raise ValueError("the run spec needs a [network] table: none = true, path = ..., or sources + min_evidence")
     if unknown := sorted(set(n) - {"none", "path", "sources", "min_evidence", "expand", "storage", "build"}):
@@ -258,6 +287,33 @@ def settings(spec: dict, prescribed: list[str], measured=("phospho",)) -> dict[s
     return out
 
 
+FIT_WRITES = {"seed": ("seed",), "n_starts": ("n_starts",), "exports": ("exports",),
+              "observation_model": ("observation_model", "prior_file"), "initial_condition_policy": ("initial_condition_policy",)}
+
+
+def stated_keys(spec: dict) -> set[str]:
+    """The config.toml keys ("table.key") the run spec states itself: [fit] keys and [config.<table>] keys."""
+    out = {f"networkmodel.{k}" for f in spec.get("fit", {}) for k in FIT_WRITES.get(f, ())}
+    return out | {f"{t}.{k}" for t, values in spec.get("config", {}).items() if isinstance(values, dict) for k in values}
+
+
+def bundle_settings(spec: dict, sheets: dict, data_ref: dict) -> tuple[dict, dict]:
+    """The settings written over a study version's config.toml, and which of its deviations were kept or overridden.
+    A deviation the study published (study.toml [[deviations]]) stays, unless the run spec states that key: the kit's
+    own defaults (lambda_* from the measured layers, seed, n_starts) never overwrite it."""
+    values = settings(spec, [], measured_layers(sheets))
+    stated, kept, overridden = stated_keys(spec), [], []
+    for d in data_ref.get("deviations") or []:
+        key = str(d.get("key", ""))
+        table, _, name = key.rpartition(".")
+        if key in stated:
+            overridden.append(key)
+        else:
+            values.get(table, {}).pop(name, None)
+            kept.append(key)
+    return values, {"kept": sorted(kept), "overridden by the run spec": sorted(overridden)}
+
+
 def _merge(doc, values: dict) -> None:
     for key, value in values.items():
         if isinstance(value, dict):
@@ -342,6 +398,13 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     root, out = Path(root), Path(out).resolve()
     _safe_place(out, root)
     sheets, data_ref = fetched_data(fetched)
+    check_spec(spec)
+    if studies.is_study_source(data_ref) != ("study" in spec["run"]):
+        raise ValueError(f"the run spec names {'a study version' if 'study' in spec['run'] else 'a ChronosPTM study'}, the "
+                         f"fetched folder holds {'a study version' if studies.is_study_source(data_ref) else 'ChronosPTM records'}")
+    if studies.is_study_source(data_ref):
+        return _build_from_bundle(spec, fetched, out, sheets, data_ref, spec_path=spec_path, root=root, drive=drive,
+                                  mapping=mapping, cache=cache, offline=offline, allow_network_mismatch=allow_network_mismatch)
     net = network_spec(spec)
     tables, prescribed = study_tables(spec, sheets, data_ref, load_drive(spec, drive))
     conf_values = settings(spec, prescribed, measured_layers(sheets))
@@ -378,6 +441,11 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
     record = {"study_key": spec["run"]["study_key"], "run_id": spec["run"]["id"], "data_ref": data_ref,
               "run_spec_sha256": sha256_file(spec_path) if spec_path else None}
     (out / BUILD_RECORD).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    return _checked(lib, out)
+
+
+def _checked(lib, out: Path) -> Path:
+    """`phoskintime study check` of the written folder: an error refuses it, warnings and dropped kinases are printed."""
     report = lib.check(out)
     if not report["ok"]:
         raise ValueError("the study folder does not pass `phoskintime study check`:\n- " +
@@ -395,3 +463,55 @@ def build_study(spec: dict, fetched, out, *, spec_path=None, root=ROOT, drive=No
 def run_command(folder, run_id: str) -> str:
     """The fit, which the owner runs. The run folder is named after the run id: the bundle records it."""
     return shlex.join(["phoskintime", "study", "run", str(folder), "--output-dir", str(Path(folder).parent / "runs" / run_id)])
+
+
+def _build_from_bundle(spec: dict, fetched, out: Path, sheets: dict, data_ref: dict, *, spec_path, root: Path, drive,
+                       mapping, cache, offline, allow_network_mismatch) -> Path:
+    """The study folder of a phoskintime-studies version: the bundle's folder as published (its data.xlsx, its
+    config.toml with the study's deviations, its mechanism.toml and network/), then what the run spec states: the run's
+    settings ([fit], [config.<table>]), and [model] mechanism or [network] when given. The record says which was used."""
+    from .pkt import shipped_file, study
+    if drive is not None:
+        raise ValueError("--drive: a study version's data are used as published; a measured drive is not supported for it")
+    src = studies.study_folder(fetched)
+    if sha256_file(src / "data.xlsx") != sha256_file(Path(fetched) / "data.xlsx"):
+        raise ValueError(f"{fetched}: data.xlsx is not the bundle's (fetch again)")
+    if out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"{out} is not empty")
+    shutil.copytree(src, out, dirs_exist_ok=True)
+    used = {"study": data_ref["study"], "doi": data_ref.get("doi"), "bundle_sha256": data_ref.get("bundle_sha256"),
+            "config": "the bundle's config.toml (its deviations), then the run spec's settings",
+            "mechanism": "the bundle's mechanism.toml", "network": "the bundle's network/"}
+    mech = mechanism_file(spec, root, fetched)
+    if (spec.get("model") or {}).get("mechanism"):
+        shutil.copyfile(mech, out / "mechanism.toml")
+        used["mechanism"] = f"the run spec's {spec['model']['mechanism']}"
+    _one_drive_source(spec, out / "mechanism.toml")
+    net = network_spec(spec)
+    doc = tomlkit.parse((out / "config.toml").read_text())
+    if net["kind"] != "bundle":
+        shutil.rmtree(out / "network", ignore_errors=True)
+        used["network"] = "none (the run spec)" if net["kind"] == "none" else "the run spec's [network]"
+        if net["kind"] == "none":
+            doc["study"].pop("network", None)
+        elif net["kind"] == "path":
+            shutil.copytree(root / net["path"], out / "network")
+        else:
+            entities = out / ENTITIES
+            _entities(mapped(sheets, "phospho")).to_csv(entities, index=False)
+            weave.build_network(entities, out / "network", sources=net["sources"], min_evidence=net["min_evidence"],
+                                expand=net.get("expand"), mapping=mapping, cache=cache, offline=offline)
+    conf_values, used["deviations"] = bundle_settings(spec, sheets, data_ref)
+    doc["study"]["name"] = spec["run"]["id"]
+    _merge(doc, conf_values)
+    if (prior := conf_values["networkmodel"].get("prior_file")) and not (out / prior).is_file():
+        shutil.copyfile(shipped_file(prior), out / prior)
+    stored = network_reference(net, out / "network") if net["kind"] not in ("none", "bundle") else {}
+    allowed = {"allow_network_mismatch": True} if allow_network_mismatch else {}
+    doc["study"].update({**stored, **_place_tools(spec, root, out), **allowed})
+    (out / "config.toml").write_text(tomlkit.dumps(doc))
+    record = {"study_key": study_key(spec), "study": spec["run"]["study"], "run_id": spec["run"]["id"],
+              "data_ref": data_ref, "study_source": used,
+              "run_spec_sha256": sha256_file(spec_path) if spec_path else None}
+    (out / BUILD_RECORD).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    return _checked(study(), out)

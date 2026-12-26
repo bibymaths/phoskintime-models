@@ -1,0 +1,37 @@
+name: New model (candidate)
+description: Propose a study to model. If it is taken up, it gets a Model issue with a run id.
+title: "candidate: <study>"
+labels: ["candidate"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Name the study by its DOI or its phoskintime-studies id; never paste values, tables, figures or
+        files from a paper. The licence of the data decides what a record may hold (docs/LICENSING.md); the owner decides.
+  - type: input
+    id: study
+    attributes:
+      label: Study
+      description: A phoskintime-studies version (Id@vN) if it is curated there, otherwise the paper's DOI
+      placeholder: "Pinto2023@v1, or doi:10.xxxx/..."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why model it
+      description: The question the model would answer, and what the time course measures (layers, times, conditions)
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence of the data, as the publisher states it
+      placeholder: "CC BY 4.0 (the supplement's page says ...)"
+    validations:
+      required: true
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Mechanism and network
+      description: Which kinases and sites, which drive, which network sources (and their licences) you have in mind

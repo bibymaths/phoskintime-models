@@ -1,6 +1,34 @@
 # Changelog
 All notable changes are listed here, newest first.
 
+## [0.3.0] - 2026-12-26
+
+### Added
+- `pkt-models release-model <run id> --out DIR`: a registered, fitted run as a model record (format
+  `phoskintime-model/1`, `schema/phoskintime-model-1.schema.json`), with or without data as its licence record says,
+  and `pkt-models verify-release`. Unfitted and unconverged runs get no record.
+- `pkt-models zenodo draft | publish | sync`: one Zenodo record per run, drafts on zenodo.org (the owner publishes),
+  test records on sandbox.zenodo.org; the register of records in `models/releases.json`.
+- `pkt-models reproduce <DOI | run id> --simulate | --refit | --compare BUNDLE` and `pkt-models drift`, with a weekly
+  drift workflow that opens one issue per record that moved.
+- Issue templates for a model, a reproduction failure, drift and a candidate study.
+- A published phoskintime-studies version as the data of a run.
+  - `pkt-models fetch --study ID@VERSION [--index PATH|URL]` and `Study.from_study("ID@VERSION")` resolve the version
+    through the studies index, take the bundle from the record its DOI names, check its sha256 and md5, and unpack
+    it. Unpacking refuses entries outside the study folder, and links.
+  - The fetched folder has the usual files: `data.xlsx` (the bundle's, byte for byte), `ids_input.csv`, `ids.csv`,
+    `long.csv` and `data_ref.json` (`"source": "phoskintime-studies"`, id, version, DOI, bundle sha256, index).
+- A run spec's `[run] study = "ID@VERSION"`, as the alternative to `study_key`: exactly one of the two.
+  - `build` uses the bundle's `config.toml` (its published deviations stay unless the run spec states the key),
+    `mechanism.toml` and `network/`, unless the run spec gives its own.
+  - The run card's new `study_source` says which were used.
+- `fetch --study` drafts `licences/<id>.toml` from the bundle's `study.toml`. It leaves `numeric_values_ok` and
+  `redistribute_data` for the owner, and until both are set nothing of that study is registered public.
+- `docs/inventory.md` and `tools/check_inventory.py`: what the kit offers, and a test that fails when any of it
+  disappears.
+- `docs/decisions.md`: the decisions made, and those waiting for the owner.
+- `pytest -m live`: tests against a real server. They are deselected by default.
+
 ## [0.2.0] - 2026-12-24
 
 Works with phoskintime 0.8.0, ptmweave 0.5.0, ptmcurve 0.6.0, phoskintime-ude 0.2.0, KinOpt 0.14.0 and TFOpt 0.4.0, all

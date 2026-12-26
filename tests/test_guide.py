@@ -101,7 +101,7 @@ def commands():
 @pytest.mark.parametrize("words", commands())
 def test_the_commands_on_the_page_exist(words):
     """Each command and each of its options is in the installed program's own help. The command itself is not run."""
-    depth = {"phoskintime": 3, "ptmweave": 2, "pkt-models": 2}[words[0]]
+    depth = {"phoskintime": 3, "ptmweave": 2, "pkt-models": 3 if words[1:2] == ["zenodo"] else 2}[words[0]]  # zenodo draft
     command = tuple(words[:depth])
     if command not in HELP:
         done = subprocess.run([str(Path(sys.executable).parent / words[0]), *command[1:], "--help"], env={**ENV, "COLUMNS": "200"}, capture_output=True, text=True, timeout=120)
