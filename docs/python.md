@@ -147,6 +147,26 @@ A name means one thing everywhere: `load`, `dominant`, `effects`, `components`, 
 a View, a figure as a View, a file as its `Path`. A name the installed tool does not have yet says which release has
 it.
 
+## A published study, and a model record
+
+A study curated in [phoskintime-studies](https://github.com/bibymaths/phoskintime-studies) is opened by its version.
+The bundle is resolved through the studies' index and its sha256 is checked. Its study folder (data, `config.toml`
+with the study's published deviations, `mechanism.toml`, `network/`) is copied to `./<id>-<version>`, as published:
+
+```text
+study = Study.from_study("Example2026@v1")         # pkt-models fetch --study, then a Study on that folder
+```
+
+A folder that already holds that version is kept as it is, so your changes stay; one that holds anything else is
+refused. A registered run becomes a model record, and a record is reproduced, with the same functions the commands
+call ([share and reproduce](guide/share.md)):
+
+```text
+from pktmodels import release, reproduce
+release.release_model("my_run_v1", "work/records/my_run_v1")   # pkt-models release-model
+reproduce.reproduce("10.5281/zenodo.123456")                    # pkt-models reproduce ... --simulate
+```
+
 ## Names
 
 `"STAT5A Y694"`, `"STAT5A_Y694"`, `"JAK1"` and the canonical ids (`P42229-Y-694-phospho`, `P23458`) all work. They

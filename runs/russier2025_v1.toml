@@ -1,0 +1,23 @@
+# One fitted-model definition from a published phoskintime-studies version: Russier2025@v1 (Russier M, et al. Life Sci
+# Alliance 2025;8, doi:10.26508/lsa.202503324; CC BY 4.0 as the publisher states it). The data, config.toml (with the
+# study's published deviation networkmodel.tf_sign_source = "network"), mechanism.toml and network/ are the version's,
+# as published; nothing here is measured or prescribed by this kit.
+#
+# NOT YET FETCHABLE: Russier2025 is at stage "study check" in phoskintime-studies (7ee0d3f); no version is on Zenodo.
+# Once v1 is published there, this spec builds as it is (docs/guide). A dry run from the committed files is in
+# docs/decisions.md (Phase 5).
+#
+# SIZE: the study's own `study check` uses 42398 protein, 15900 RNA and 122208 phospho rows, with 7739 start values
+# moved into their bounds. A fit of this size is the owner's to run and to judge; a smaller run (fewer starts, a
+# subnetwork) is a new spec with a new run id.
+#
+# NETWORK: the version's network/ (ptmweave). Its licences are in network/manifest.json; a non-commercial network needs
+# accepts_non_commercial_network = true in licences/Russier2025.toml before anything of this run is published, and goes
+# into a model record by reference only (docs/decisions.md).
+[run]
+id = "russier2025_v1"
+study = "Russier2025@v1"
+
+[fit]
+seed = 42          # as the study's config.toml
+n_starts = 20      # as the study's config.toml (the kit's own default would be 4)

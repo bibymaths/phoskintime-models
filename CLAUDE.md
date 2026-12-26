@@ -15,7 +15,7 @@ Repos: **phoskintime** (library) and **phoskintime-vis** (viewer) are published 
 10. Do not call anything validated because it ran; digitized values carry uncertainty.
 
 ## Commands
-`pkt-models pack | fetch | build | register [--public] | export-public | index | verify`; `pytest`.
+`pkt-models pack | fetch [--study ID@VER] | build | register [--public] | export-public | index | verify`; records: `release-model | verify-release | zenodo draft|publish|sync | reproduce | drift` (zenodo.org: drafts only); `pytest` (`-m live`: real servers).
 `build` writes a `phoskintime.study` folder (under `work/` or `private/`).
 Python 3.14 only (phoskintime==0.8.0 and ptmweave>=0.5.0 from PyPI; import it only through `src/pktmodels/pkt.py`). The optional ETL parity test needs a chronosptm checkout.
 

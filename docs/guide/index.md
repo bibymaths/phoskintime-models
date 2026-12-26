@@ -51,7 +51,8 @@ For your own data, copy `analysis.py` and `analysis.ipynb` into a new folder and
 5. [Fit](fit.md): settings, bounds, priors, pooling, unmeasured transcription factors.
 6. [Results](results.md): reading a run, comparing hypotheses, uncertainty, the bundle.
 7. [Predict and plan](predict.md): knockouts, models without data, experiment design, exports, viewers.
-8. [What it cannot tell you](limits.md): read this before you write a sentence about a parameter.
+8. [Share and reproduce](share.md): a registered run as a model record on Zenodo; reproduce it, watch it drift.
+9. [What it cannot tell you](limits.md): read this before you write a sentence about a parameter.
 
 ## Running the Python examples
 

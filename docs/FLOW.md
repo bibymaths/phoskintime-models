@@ -19,11 +19,20 @@ Ids come from `ptmweave map` (`--mapping TABLE` with `uniprot`, `gene` for an of
 
 Real records: `pkt-models fetch --pack PACK --api URL --out DIR`. The study is found by the pack's study key through `/api/v1/studies?key=`; the fetch is refused, and nothing written, unless `/health` reports API 1.1 (or a later 1.x), exactly one study comes back and its fields equal the pack's, every record names that study, and the records have the pack's proteins, sites, conditions and times. Values are not compared, so compare the fetched series with the pack's emulated one before building.
 
-**5. Build** (`pkt-models build runs/<id>.toml FETCHED --out work/<id>`). Writes one study folder for `phoskintime.study`: `config.toml`, `mechanism.toml`, `data.xlsx`, `network/` (ptmweave-network/1), then runs `study check`. Every setting is written from the run spec; no text is patched. The folder lives under `work/` or `private/`, never in the tracked registry. Needs phoskintime 0.7.2.
+**4b. Or fetch a published study version** (`pkt-models fetch --study ID@VERSION --out DIR`). A study curated and
+published in phoskintime-studies is resolved through its index (`phoskintime-study-index/1`; `--index` or
+`$PKTMODELS_STUDY_INDEX` for another), and its bundle is taken from the Zenodo record the index names. The bundle is
+checked against the index's sha256 and md5, and unpacked only when every entry lies under its study folder. The fetched
+folder holds `data.xlsx` (the bundle's, byte for byte), `ids_input.csv`, `ids.csv`, `long.csv` and `data_ref.json`
+(`"source": "phoskintime-studies"`). `fetch` drafts `licences/<id>.toml` from the bundle's `study.toml` and leaves
+`numeric_values_ok` and `redistribute_data` to the owner. A run registered public needs the version from the
+published zenodo.org index.
+
+**5. Build** (`pkt-models build runs/<id>.toml FETCHED --out work/<id>`). Writes one study folder for `phoskintime.study`: `config.toml`, `mechanism.toml`, `data.xlsx`, `network/` (ptmweave-network/1), then runs `study check`. Every setting is written from the run spec; no text is patched. The folder lives under `work/` or `private/`, never in the tracked registry. Needs phoskintime 0.8.0 (pinned in `uv.lock`).
 
 | run spec | content |
 |---|---|
-| `[run]` | `id`, `study_key`, `kinase` (the default drive node) |
+| `[run]` | `id`, exactly one of `study_key` (a ChronosPTM study) or `study = "ID@VERSION"` (a phoskintime-studies version: its `config.toml` with its published deviations, `mechanism.toml` and `network/` are used unless the spec states its own), `kinase` (the default drive node) |
 | `[model] mechanism` | a mechanism file, format `phoskintime-mechanism/2` |
 | `[network]` | exactly one of `path = "..."`, `sources = [...]` + `min_evidence` (+ `expand`) for `ptmweave build` (fetch them first with `ptmweave fetch`; `kinase_library` needs `ptmweave[kinase]`), a path network stored by reference also needs `build = "ptmweave build ... -o network"`; `storage = "reference"` asks for it), or `none = true` (the mechanism states the basal terms; the run card says "no network") |
 | `[prescribed]` | `protein_pool = "conserved"` |
@@ -40,5 +49,18 @@ A drive that was **measured** is data: it comes from ChronosPTM as a study of it
 **7. Register** (`pkt-models register runs/<id>.toml BUNDLE FETCHED STUDY_DIR`; private by default). Refused unless `check_bundle` passes, the bundle schema is a known one (1.2 to 1.7), and bundle, spec, study folder and fetched folder belong together. Synthetic bundles are refused. A run that stopped with "budget exhausted, not converged" needs `--allow-unconverged`, and its card says so first. A run with nothing fitted needs `--unfitted`; it is kept under `private/unfitted/` (or `unfitted/`) and never listed as a model. `--public` also refuses emulated records, records from a file, a missing attribution, a `no_redistribution` network unless it is stored by reference and the bundle holds none of its edges (GAPS P-16), a `non_commercial` network the licence record does not accept, and a bundle that names a home folder, and writes `DATA_LICENSE.md`. The card holds the hashes, the data source, the network's licences and sha256, the assumed drive and starting state, the parameters that were not fitted, TFs without data, latent TFs ("unobserved (latent)"), sites with a declared drive, start values that were moved into their bounds, and left-out edges. Registered runs are immutable. `pkt-models verify` re-checks them.
 
 **8. View.** Open the `.pkt.zip` in phoskintime-vis, which re-checks every file's hash and the table schemas first. `api.check_bundle` is not a substitute for opening it. 
+
+**9. Release** (`pkt-models release-model <id> --out DIR`, then `pkt-models zenodo draft <id> --community ID`). A
+registered, fitted run becomes a model record (`phoskintime-model/1`): the fitted SBML, a COMBINE archive, `simulate.py`
+with the curves recorded at release, a web app with model curves only, and `uv.lock`. It holds data only when the run
+is public and its licence record still allows it ([model records](MODEL_REPOS.md)). One Zenodo record per run: the kit
+drafts on zenodo.org and the owner publishes; sandbox test records may be published by the kit. `models/releases.json`
+records each record, and `pkt-models verify-release` compares register, record and card both ways.
+
+**10. Reproduce and watch** (`pkt-models reproduce <DOI | id> --simulate | --refit | --compare BUNDLE`,
+`pkt-models drift`). `--simulate` downloads the record, checks its sha256, makes a new venv from its `uv.lock` and
+compares the simulation with the recorded curves. `--refit` builds the study again and prints the fit command, which
+the owner runs. `drift` runs every published record with the latest tools, and a weekly workflow opens an issue for
+each one that moved. A record that reproduces is not thereby validated.
 
 Why no phoskintime-data: ChronosPTM stores the series with study/gene/site/time and serves them over an API, and the pack + `data_ref.json` hash make a fit reproducible from it. Since API 1.1 it also stores the baseline time, the time unit, errors and conditions; the pack metadata still carries the units of the readout, and the kit compares both.

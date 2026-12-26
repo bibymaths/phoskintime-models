@@ -216,6 +216,72 @@ it. It was tested against an in-memory Zenodo only (`tests/test_zenodo.py`).
 - `--refit` against the published studies index (no study version is published yet). It was tested against a local
   index.
 
+## 2026-12-26: Phase 5, the first real studies, prepared and not fitted
+
+**Made.**
+
+- **`runs/russier2025_v1.toml` and `runs/pinto2023_v1.toml`** name the versions `Russier2025@v1` and `Pinto2023@v1`.
+  They use each version's data, `config.toml`, `mechanism.toml` and `network/` as published, and state only `seed = 42`
+  and `n_starts = 20`, which is what the studies' own `config.toml` says. Reason: the kit writes its own default
+  (`n_starts` 4) over a setting the study did not publish as a deviation, so a spec that wants the study's settings has
+  to state them. Everything else is the study's.
+- **Neither version is published yet.** Both are at stage "study check" in phoskintime-studies (`7ee0d3f`), and no
+  index exists, so neither spec can be fetched as the flow intends.
+
+**The dry run, labelled as one.**
+- **How the bundles were made:** each study's committed files were zipped in the studies' own format, read with
+  `git ls-files` and `git show HEAD:...`. Nothing was written to phoskintime-studies, whose working tree stayed clean.
+- **How they were fetched:** through a local index on the sandbox host, with the DOI "none (dry run: not published)"
+  and a cache in the session's scratch folder, so that they cannot pass for the published index or remain in the real
+  cache.
+- **Built with:** the kit's `studies.to_fetched` and `build.build_study`, including `study check`. No licence record
+  was drafted: `fetch --study` drafts it when the owner fetches the published version.
+
+| | Pinto2023 | Russier2025 |
+|---|---|---|
+| bundle | 17 files, 0.2 MB | 18 files, 4.1 MB |
+| zip and fetch | 1.1 s | 34.1 s |
+| build and `study check` | 17.1 s, passed | 185.3 s, passed |
+| deviation | `networkmodel.tf_sign_source` kept | `networkmodel.tf_sign_source` kept |
+| check warnings | edges without α (kinase 32, TF 78), TF α rows not summing to 1 (19 of 51), 12 targets without mRNA, 175 start values moved into their bounds | edges without α (kinase 9414, TF 1231), α rows not summing to 1 (kinase 3133 of 3819, TF 245 of 446), 7739 start values moved into their bounds |
+
+The warnings are the studies' own: their `phoskintime_check.txt` reports the same counts. They are listed, not fixed:
+- α comes from KinOpt and TFOpt, and the studies include no such run (`kinopt_alpha_source = "workbook"`, policy 1.0);
+- the start values are moved by the library.
+
+**Not run:**
+- **the fits:** an automated session never fits real data. Russier2025's check alone uses 42398 protein, 15900 RNA and
+  122208 phospho rows, with 20 starts;
+- **the fetch from the published index:** none exists.
+
+The owner's commands, once a version is published, are in the session's report and below.
+
+```bash
+pkt-models fetch --study Pinto2023@v1 --out private/fetched/Pinto2023          # drafts licences/Pinto2023.toml
+pkt-models build runs/pinto2023_v1.toml private/fetched/Pinto2023 --out work/pinto2023_v1
+phoskintime study run work/pinto2023_v1 --output-dir work/runs/pinto2023_v1    # the fit: the owner's
+pkt-models register runs/pinto2023_v1.toml work/runs/pinto2023_v1/<bundle>.pkt.zip private/fetched/Pinto2023 work/pinto2023_v1
+```
+
+The same four commands apply to Russier2025.
+
+## 2026-12-26: Phase 6, the documents
+
+**Made.**
+- `docs/MODEL_REPOS.md` is rewritten as *Model records*, following the owner's answer 1. The file name stays, so links
+  keep working; its title in the nav changes.
+- `docs/guide/share.md` is a new guide page ("Share and reproduce"). Its commands are checked by `tests/test_guide.py`,
+  which now reads the help of a nested command (`zenodo draft`).
+- `docs/FLOW.md` gains step 4b (a study version), the `[run] study` key, step 9 (release) and step 10 (reproduce and
+  drift).
+- `docs/CONTRACTS.md` gains the phoskintime-studies contract and the model record's rules.
+- The guide's "Get the data" step has a tab for phoskintime-studies.
+- `docs/python.md` covers `Study.from_study` and the record functions.
+- CLAUDE.md lists the new commands.
+- FLOW and CONTRACTS now name phoskintime 0.8.0, the version the kit pins, where they still said 0.7.2.
+- `jsonschema` is a declared dependency now. `release.py` imports it, and it used to arrive only through phoskintime and
+  ptmweave. The lock gained the edge; no package or version changed.
+
 ## The questions the owner answered
 
 Asked at the Phase 1 gate; answered above (2026-12-26).

@@ -1525,6 +1525,7 @@ name = "phoskintime-models"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [
+    { name = "jsonschema" },
     { name = "kinopt" },
     { name = "openpyxl" },
     { name = "pandas" },
@@ -1554,6 +1555,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "ipykernel", marker = "extra == 'dev'" },
+    { name = "jsonschema" },
     { name = "kinopt", specifier = ">=0.14.0" },
     { name = "nbclient", marker = "extra == 'dev'" },
     { name = "openpyxl" },
