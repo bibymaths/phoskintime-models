@@ -66,9 +66,74 @@ licence gate, the public-safety and release checks) stays held by the existing t
 - **`pytest -m live`** runs the tests that talk to a real server. They are deselected by default, so CI and `pytest`
   never touch the network.
 
-## Waiting for the owner
+## 2026-12-26: the owner's answers for Phases 2 to 4
 
-These decide Phases 2 to 4. Nothing has been built for them yet.
+**Owner** (in the session, 2026-12-26: "confirm record per run, studies community, network by reference, keep
+unfitted rule").
+
+1. **One Zenodo record per registered run.** It replaces a repository per model, and `docs/MODEL_REPOS.md` is rewritten
+   to match. Each record holds one `phoskintime-model/1` folder and is immutable, as the registered run is.
+2. **The model records go to the studies' community.** *Condition found while building:* phoskintime-studies'
+   `tools/index.py build` lists every record of its community and stops the whole build on any record that does not hold
+   exactly one `<Id>-v<n>.zip` study bundle ("record N: ValueError: 0 bundle files"). A model record in that community
+   therefore stops the studies' index from being built. The kit does not change that repository. Until its index
+   skips records that are not study versions (proposal: `docs/GAPS.md` P-29), `pkt-models zenodo draft` takes the
+   community from `--community` or `$PKTMODELS_ZENODO_COMMUNITY` and has no default. It refuses the studies'
+   community on zenodo.org unless `--studies-index-skips-models` says the index has been fixed. A test record on the
+   sandbox goes to a sandbox community of its own, as the studies' own test records do (their `docs/publishing.md`).
+3. **A network with Kinase Library edges (CC BY-NC-SA 3.0), and any `non_commercial` or `no_redistribution` network,
+   goes by reference.** The record holds the network's manifest, the files' sha256 and the command that builds it
+   again, never its edges. The record's own licence stays open. `simulate.py` uses the SBML, which holds the fitted
+   model, so simulating needs no network.
+4. **Unfitted runs get no record.** The rule and the code stay: `release-model` refuses an unfitted run (one that
+   `register --unfitted` placed under `unfitted/`).
+
+## 2026-12-26: Phase 2, the model record
+
+**Made.**
+
+- **`pkt-models release-model <run id> --out DIR`** writes the record, format `phoskintime-model/1`
+  (`schema/phoskintime-model-1.schema.json`), from what the registry keeps: the card, the run spec, the mechanism and the
+  bundle. The run folder of the fit is not kept, so the record does not need it.
+- **The two levels:**
+  - *With data:* the run is registered public, its licence record as it stands now lets the data be redistributed, and
+    the bundle does not hold the edges of a non-commercial or no-redistribution network. The record then holds the
+    bundle, `DATA_LICENSE.md`, and the bundle's PEtab problem in the COMBINE archive.
+  - *Without data:* everything else. There is no bundle, no PEtab and no observed points; `level_reason` says why.
+
+  Reason: the card says what was allowed at registration, but the owner may withdraw the data since. The licence record
+  is read again at release.
+- **`model/model.xml` is the bundle's SBML** (`provenance/model/model.xml`), byte for byte.
+- **`model/model.omex` is written with phoskintime's COMBINE writer** (`exchange.combine.write_omex`, then
+  `validate_omex`). It holds the SBML and the README, plus the PEtab problem at the data level. phoskintime's full
+  standards export (SED-ML, equations, SBGN, CellML) needs the fit's run folder, which the registry does not keep, so
+  it is not in the record. If wanted, the kit can take the run folder as an option later.
+- **`webapp/` shows model curves only** (`panels_bundle.build`, `data=False`). Observed points would need the run
+  folder, and they are data, so they are never attached.
+- **`expected/` holds the timecourse at the run's times** (the bundle's trajectories table), simulated by phoskintime
+  (`api.simulate`, preset `timecourse`). It is compared with `rtol = 1e-5` and `atol = 1e-8` (`numpy.isclose`), and
+  every row of one table must be in the other. A change of 1 % in one value fails (tested).
+- **The record's environment** is a `pyproject.toml` that needs phoskintime only, at the kit's version, plus a
+  `uv.lock` made offline from uv's cache and pinned to the kit's own lock. So the record runs what the release ran.
+- **The record's own files are CC-BY-4.0:** model, curves and scripts are model output, not data. At the data level the
+  data are under `DATA_LICENSE.md`. *The owner may choose another licence for the record files.*
+- **The register of records** is `models/releases.json`, and `private/models/releases.json` for private runs. One entry
+  per run and host holds the card's sha256, the record's `FILES.sha256` sha256, the uploaded zip's sha256, md5 and size,
+  and the Zenodo id, DOI and state. Reason: a registered run is immutable, so its card cannot hold the record's DOI.
+  `pkt-models verify` checks every entry against the registered card. `pkt-models verify-release` compares entry,
+  record and card both ways, and checks that a record without data holds none.
+- **Unconverged runs** (registered with `--allow-unconverged`) get no record, as unfitted runs get none.
+- **Publishing a record** (`zenodo draft`, Phase 3) needs:
+  - the licence record to load, and either `redistribute_data` or `numeric_values_ok` (`licence.may_publish_values`),
+    because fitted curves are derived from the data;
+  - for a non-commercial network, `accepts_non_commercial_network = true`, because the SBML holds the kinase-site
+    reactions built from those edges.
+
+  Both keys are the owner's, already in use. Not legal advice.
+
+## The questions the owner answered
+
+Asked at the Phase 1 gate; answered above (2026-12-26).
 
 1. **One Zenodo record per registered run, in place of a repository per model** (`docs/MODEL_REPOS.md`, a plan that was
    never built). Each record is immutable, as a registered run is. It has a DOI, holds one `phoskintime-model/1` folder

@@ -34,6 +34,11 @@ def main(argv=None):
     g.add_argument("--public", action="store_true", help="mark the run public: needs an open licence with attribution, records from the API, a redistributable network and a bundle without local paths")
     e = sub.add_parser("export-public", help="numeric-only CSV + DATA_LICENSE.md, gated by licences/<key>.toml"); e.add_argument("long_csv"); e.add_argument("study_key"); e.add_argument("--out", required=True)
     sub.add_parser("index"); sub.add_parser("verify")
+    rm = sub.add_parser("release-model", help="a registered, fitted run -> a model record folder (phoskintime-model/1)")
+    rm.add_argument("run_id"); rm.add_argument("--out", required=True)
+    vr = sub.add_parser("verify-release", help="compare a run's release register entry, record and card, both ways")
+    vr.add_argument("run_id"); vr.add_argument("--record", help="the record folder (release-model's --out)")
+    vr.add_argument("--archive", help="the record's zip, as uploaded")
     pg = sub.add_parser("page", help="serve a run's results page again, to save its results (default .run/pktmodels/latest)")
     pg.add_argument("run", nargs="?"); pg.add_argument("--port", type=int, default=0)
     a = ap.parse_args(argv)
@@ -93,7 +98,21 @@ def main(argv=None):
         from . import page
         page.Server(page.Page(page.run_folder(a.run) / "page"), a.port).serve_forever(); return 0
     if a.cmd == "verify":
-        e = R.verify(); print("OK" if not e else "\n".join(e)); return 1 if e else 0
+        from . import release
+        e = R.verify() + release.verify_registered_releases(); print("OK" if not e else "\n".join(e)); return 1 if e else 0
+    if a.cmd == "release-model":
+        from . import release
+        model = release.release_model(a.run_id, a.out, root=ROOT)
+        m = __import__("tomllib").loads(model.read_text())
+        print(f"{model.parent}: record of {a.run_id}, level {m['level']!r} ({m['level_reason']}); checked against "
+              f"{release.schema_path().name}. Nothing is published: `pkt-models zenodo draft {a.run_id} --record "
+              f"{a.out}` makes a draft.")
+        return 0
+    if a.cmd == "verify-release":
+        from . import release
+        errs, notes = release.verify_release(a.run_id, a.record, a.archive, root=ROOT)
+        print("\n".join(notes + (errs or ["OK"])))
+        return 1 if errs else 0
 
 
 def _fetch_study(a) -> int:

@@ -41,6 +41,9 @@ pkt-models = "pktmodels.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/pktmodels"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"schema" = "pktmodels/schema"        # schema/phoskintime-model-1.schema.json, for release.py when installed
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # live: needs the network (sandbox.zenodo.org); run with `pytest -m live`, skipped otherwise

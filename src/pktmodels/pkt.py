@@ -107,3 +107,40 @@ def runner_args(settings: dict) -> list[str]:
             out += [option, ("true" if value else "false") if isinstance(value, bool) else str(value)]
     return out
 
+
+
+# ---- model records (release.py) ---------------------------------------------------------------------------------------
+def version() -> str:
+    """The installed phoskintime's version."""
+    from importlib.metadata import version as _version
+    return _version("phoskintime")
+
+
+def bundle_sbml(bundle) -> str:
+    """The fitted model's SBML text in a run bundle (`networkmodel.sim.load`: provenance/model/model.xml)."""
+    from phoskintime.networkmodel import sim
+    return sim.load(bundle).sbml
+
+
+def timecourse(model, times):
+    """`api.simulate(model, preset="timecourse", times=...)`'s trajectories: scenario, time, variable, value,
+    fold_change. The integration is the library's."""
+    return api().simulate(model, preset="timecourse", times=list(times)).trajectories
+
+
+def write_omex(path, entries) -> "object":
+    """A COMBINE archive with phoskintime's writer (`exchange.combine.write_omex`, pymetadata). entries: (file,
+    location, master) tuples; exactly one master, the SBML model. Returns `validate_omex`'s report."""
+    from phoskintime.networkmodel.exchange import combine
+    combine.write_omex(path, [combine.Entry(path=f, location=loc, master=master) for f, loc, master in entries])
+    return combine.validate_omex(path)
+
+
+def webapp_of_model(model_xml, out, end: float) -> "object":
+    """The static web app of a model (`sim.panels_bundle.build` with data=False): model curves only, no observed
+    points. Returns the folder that holds its index.html."""
+    from pathlib import Path
+    from phoskintime.networkmodel import sim
+    from phoskintime.networkmodel.sim import panels_bundle
+    report = panels_bundle.build(None, Path(out), model=sim.load(Path(model_xml)), data=False, end=float(end))
+    return Path(report["path"])

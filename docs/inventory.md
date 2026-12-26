@@ -70,6 +70,13 @@ pkt-models export-public <study_key>
 pkt-models export-public --out
 pkt-models index
 pkt-models verify
+pkt-models release-model
+pkt-models release-model <run_id>
+pkt-models release-model --out
+pkt-models verify-release
+pkt-models verify-release <run_id>
+pkt-models verify-release --record
+pkt-models verify-release --archive
 pkt-models page
 pkt-models page <run>?
 pkt-models page --port
@@ -562,6 +569,15 @@ mapping.csv  weave: a mapping table written for ptmweave
 index.{host}.json  fetch --study: the studies index, cached per host
 study.toml  fetch --study: the study version's record, checked against the index; build: copied with the bundle
 .part-  fetch --study: a download in progress, kept only when its sha256 is the index's
+MODEL.toml  release-model: what the model record is (schema/phoskintime-model-1.schema.json)
+FILES.sha256  release-model: the sha256 of every file of the record
+simulate.py  release-model: the record's script (templates/simulate.py), phoskintime only
+timecourse.csv  release-model: expected/, the curves recorded at release
+tolerances.json  release-model: expected/, how the curves are compared
+model.omex  release-model: the COMBINE archive of the record
+CITATION.cff  release-model: how to cite the record
+uv.lock  release-model: the record's environment, pinned to the kit's lock
+releases.json  zenodo draft: models/releases.json, private/models/releases.json, the register of records
 ```
 
 ## Agreed removals
