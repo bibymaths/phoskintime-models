@@ -39,6 +39,36 @@ def main(argv=None):
     vr = sub.add_parser("verify-release", help="compare a run's release register entry, record and card, both ways")
     vr.add_argument("run_id"); vr.add_argument("--record", help="the record folder (release-model's --out)")
     vr.add_argument("--archive", help="the record's zip, as uploaded")
+    zn = sub.add_parser("zenodo", help="a run's model record on Zenodo: drafts on zenodo.org, test records on the sandbox")
+    zs = zn.add_subparsers(dest="zcmd", required=True)
+    zd = zs.add_parser("draft", help="make or update the draft and upload the record (zenodo.org: never published here)")
+    zd.add_argument("run_id"); zd.add_argument("--record", help="the record folder (default: work/records/<run id>)")
+    zd.add_argument("--sandbox", action="store_true", help="sandbox.zenodo.org ($ZENODO_SANDBOX_TOKEN)")
+    zd.add_argument("--community", help="the Zenodo community (default $PKTMODELS_ZENODO_COMMUNITY; there is no other)")
+    zd.add_argument("--no-community", action="store_true", help="name no community (add it on Zenodo later)")
+    zd.add_argument("--studies-index-skips-models", action="store_true",
+                    help="the studies' index skips model records (docs/GAPS.md P-29), so their community may hold one")
+    zp = zs.add_parser("publish", help="publish a sandbox test record (zenodo.org records are the owner's)")
+    zp.add_argument("run_id"); zp.add_argument("--sandbox", action="store_true")
+    zy = zs.add_parser("sync", help="learn from Zenodo whether the draft was published")
+    zy.add_argument("run_id"); zy.add_argument("--sandbox", action="store_true")
+    rp = sub.add_parser("reproduce", help="simulate a model record again (a Zenodo DOI or a run id) and compare it")
+    rp.add_argument("ref", help="a Zenodo DOI (10.5281/zenodo.N; 10.5072/zenodo.N on the sandbox) or a registered run id")
+    rg = rp.add_mutually_exclusive_group(required=True)
+    rg.add_argument("--simulate", action="store_true", help="a new venv from the record's uv.lock, simulate.py --check")
+    rg.add_argument("--refit", action="store_true", help="fetch the study and build it again; print the fit commands")
+    rg.add_argument("--compare", metavar="BUNDLE", help="a refit's .pkt.zip against the record")
+    rp.add_argument("--here", action="store_true", help="--simulate with this interpreter, not a new venv (tests)")
+    rp.add_argument("--offline", action="store_true", help="--simulate: install from uv's cache only")
+    rp.add_argument("--fresh-cache", action="store_true", help="--simulate: an empty uv cache (everything downloaded)")
+    rp.add_argument("--index", help="--refit: the phoskintime-studies index (default: the published one)")
+    rp.add_argument("--out", help="the work folder (default work/reproduce, work/refit/<run id>)")
+    dr = sub.add_parser("drift", help="every published record with the latest tools against its pinned curves")
+    dr.add_argument("--record", action="append", default=[], help="also a record folder (repeatable)")
+    dr.add_argument("--sandbox", action="store_true", help="the sandbox's published test records instead of zenodo.org's")
+    dr.add_argument("--here", action="store_true", help="this interpreter instead of a new venv with the latest (tests)")
+    dr.add_argument("--json", help="write the rows here (the drift workflow reads them)")
+    dr.add_argument("--out", help="the work folder (default work/drift)")
     pg = sub.add_parser("page", help="serve a run's results page again, to save its results (default .run/pktmodels/latest)")
     pg.add_argument("run", nargs="?"); pg.add_argument("--port", type=int, default=0)
     a = ap.parse_args(argv)
@@ -107,6 +137,51 @@ def main(argv=None):
         print(f"{model.parent}: record of {a.run_id}, level {m['level']!r} ({m['level_reason']}); checked against "
               f"{release.schema_path().name}. Nothing is published: `pkt-models zenodo draft {a.run_id} --record "
               f"{a.out}` makes a draft.")
+        return 0
+    if a.cmd == "zenodo":
+        from . import licence, release, zenodo as Z
+        try:
+            z = Z.Zenodo(a.sandbox)
+            if a.zcmd == "draft":
+                community = Z.community_for(a.community, no_community=a.no_community, sandbox=a.sandbox,
+                                            skips_models=a.studies_index_skips_models, root=ROOT)
+                entry = Z.draft(a.run_id, z, community=community, record=a.record, root=ROOT)
+                print(json.dumps(entry, indent=1))
+                if not a.sandbox:
+                    place = R.PLACES[release.find_run(a.run_id, ROOT)[2]]
+                    print(f"zenodo.org draft {entry['record']['html']}: the owner checks and publishes it there, then runs "
+                          f"`pkt-models zenodo sync {a.run_id}` and commits {place}/releases.json")
+            elif a.zcmd == "publish":
+                print(json.dumps(Z.publish(a.run_id, z, ROOT), indent=1))
+            else:
+                print(json.dumps(Z.sync(a.run_id, z, ROOT), indent=1))
+        except (Z.ZenodoError, licence.LicenceError) as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if a.cmd == "reproduce":
+        from . import reproduce as RP
+        if a.simulate:
+            rep_ = RP.reproduce(a.ref, here=a.here, offline=a.offline, fresh_cache=a.fresh_cache, out=a.out, root=ROOT)
+            print(json.dumps(rep_, indent=1))
+            print(("PASS" if rep_["ok"] else "FAIL") + f": {rep_['run_id']} ({rep_['environment']}; {rep_['times']['total_s']} s)")
+            return 0 if rep_["ok"] else 1
+        if a.refit:
+            print(json.dumps(RP.refit(a.ref, root=ROOT, out=a.out, index=a.index, offline=a.offline), indent=1))
+            return 0
+        res = RP.compare(a.ref, a.compare, root=ROOT)
+        print(json.dumps(res, indent=1))
+        return 0 if res["same_structure"] else 1
+    if a.cmd == "drift":
+        from . import reproduce as RP
+        rows = RP.drift(records=a.record, sandbox=a.sandbox, root=ROOT, out=a.out, here=a.here)
+        if a.json:
+            Path(a.json).write_text(json.dumps(rows, indent=1) + "\n")
+        for r in rows:
+            print(f"{'MOVED' if r['moved'] else 'same '}  {r['run_id']}  {r['ref']}  pinned {r.get('pinned', '?')}, "
+                  f"latest {r.get('latest', '?')}" + (f"  ({r['error']})" if "error" in r else ""))
+        if not rows:
+            print("no published records (and no --record): nothing to check")
         return 0
     if a.cmd == "verify-release":
         from . import release

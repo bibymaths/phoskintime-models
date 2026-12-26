@@ -9,3 +9,15 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/bibymaths/phoskintime-models/security/advisories/new
     about: Report privately; do not open a public issue
+  - name: A study's data (curation, values, licence)
+    url: https://github.com/bibymaths/phoskintime-studies/issues
+    about: The studies the models are fitted to are curated in phoskintime-studies
+  - name: The fitting and simulation itself
+    url: https://github.com/bibymaths/phoskintime/issues
+    about: phoskintime (the library that builds, fits and simulates the models)
+  - name: The network (kinase-site and TF edges)
+    url: https://github.com/bibymaths/ptmweave/issues
+    about: ptmweave builds the networks a model uses
+  - name: The viewer
+    url: https://github.com/BioVisForge/phoskintime-vis/issues
+    about: phoskintime-vis, the viewer of run bundles

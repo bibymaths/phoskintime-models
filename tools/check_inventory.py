@@ -59,16 +59,23 @@ def cli_surface() -> list[str]:
     finally:
         argparse.ArgumentParser.parse_args = original
     items = []
-    for action in got["parser"]._actions:
-        if not isinstance(action, argparse._SubParsersAction):
-            continue
-        for name, sub in action.choices.items():
-            items.append(f"pkt-models {name}")
-            for i, a in enumerate(x for x in sub._actions if not isinstance(x, argparse._HelpAction)):
-                if a.option_strings:
-                    items.append(f"pkt-models {name} {max(a.option_strings, key=len)}")
-                else:
-                    items.append(f"pkt-models {name} <{a.dest}>" + ("?" if a.nargs == "?" else ""))
+
+    def walk(parser, prefix):
+        for action in parser._actions:
+            if not isinstance(action, argparse._SubParsersAction):
+                continue
+            for name, sub in action.choices.items():
+                items.append(f"{prefix} {name}")
+                for a in (x for x in sub._actions if not isinstance(x, argparse._HelpAction)):
+                    if isinstance(a, argparse._SubParsersAction):
+                        continue                    # a nested command: walked below, as `<cmd> <subcommand>`
+                    if a.option_strings:
+                        items.append(f"{prefix} {name} {max(a.option_strings, key=len)}")
+                    else:
+                        items.append(f"{prefix} {name} <{a.dest}>" + ("?" if a.nargs == "?" else ""))
+                walk(sub, f"{prefix} {name}")
+
+    walk(got["parser"], "pkt-models")
     return items
 
 

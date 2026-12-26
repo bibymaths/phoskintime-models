@@ -4,6 +4,14 @@ All notable changes are listed here, newest first.
 ## Unreleased
 
 ### Added
+- `pkt-models release-model <run id> --out DIR`: a registered, fitted run as a model record (format
+  `phoskintime-model/1`, `schema/phoskintime-model-1.schema.json`), with or without data as its licence record says,
+  and `pkt-models verify-release`. Unfitted and unconverged runs get no record.
+- `pkt-models zenodo draft | publish | sync`: one Zenodo record per run, drafts on zenodo.org (the owner publishes),
+  test records on sandbox.zenodo.org; the register of records in `models/releases.json`.
+- `pkt-models reproduce <DOI | run id> --simulate | --refit | --compare BUNDLE` and `pkt-models drift`, with a weekly
+  drift workflow that opens one issue per record that moved.
+- Issue templates for a model, a reproduction failure, drift and a candidate study.
 - A published phoskintime-studies version as the data of a run.
   - `pkt-models fetch --study ID@VERSION [--index PATH|URL]` and `Study.from_study("ID@VERSION")` resolve the version
     through the studies index, take the bundle from the record its DOI names, check its sha256 and md5, and unpack

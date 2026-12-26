@@ -44,7 +44,8 @@ RECORD_LICENCE = "CC-BY-4.0"        # the record's own files (model, curves, scr
 TOLERANCE = {"rtol": 1e-5, "atol": 1e-8}
 SCENARIO = "timecourse"
 FILES = "FILES.sha256"
-RELEASES = "releases.json"          # per place: models/releases.json, private/models/releases.json
+RELEASES = {"zenodo.org": "releases.json",                    # per place: models/, private/models/; in git
+            "sandbox.zenodo.org": "releases.sandbox.json"}      # test records: not in git (.gitignore)
 HERE = Path(__file__).resolve().parent
 TEMPLATES = HERE / "templates"
 NOT_LEGAL_ADVICE = "This is not legal advice."
@@ -322,18 +323,23 @@ def _citation(model: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def synthetic(card: dict) -> bool:
+    """The run's data are invented or emulated (a test run): such a record goes to the sandbox only."""
+    ref = card.get("data_ref") or {}
+    codes = [w.get("code") for w in (card.get("bundle") or {}).get("warnings", [])]
+    return "synthetic" in codes or bool(ref.get("emulated")) or ref.get("data_origin") == "invented"
+
+
 def model_record(card: dict, card_bytes: bytes, spec: dict, root: Path, with_data: bool, level_why: str,
                  tools: dict) -> dict:
     study = _study(card)
-    synthetic = "synthetic" in [w.get("code") for w in (card.get("bundle") or {}).get("warnings", [])] or \
-        bool((card.get("data_ref") or {}).get("emulated"))
     where = study.get("study") or study.get("study_key")
     return {
         "format": FORMAT, "id": card["run_id"], "version": "v1", "kind": "fitted",
         "title": f"PhosKinTime model {card['run_id']} ({where})",
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "level": "data" if with_data else "no data", "level_reason": level_why,
-        "licence": RECORD_LICENCE, "synthetic": synthetic,
+        "licence": RECORD_LICENCE, "synthetic": synthetic(card),
         "study": study,
         "run": {"card_sha256": hashlib.sha256(card_bytes).hexdigest(), "bundle_file": card["bundle"]["file"],
                 "bundle_sha256": card["bundle"]["sha256"], "run_spec_sha256": card["run_spec_sha256"],
@@ -441,24 +447,37 @@ def archive(folder, target) -> dict:
             "size": len(raw)}
 
 
-def releases_path(place: str, root=ROOT) -> Path:
-    return Path(root) / R.PLACES[place] / RELEASES
+def archive_name(run_id: str) -> str:
+    """`<run id>-model-v1.zip`: never `<Id>-v<n>.zip`, the name of a study bundle in phoskintime-studies."""
+    return f"{run_id}-model-v1.zip"
 
 
-def load_releases(place: str, root=ROOT) -> dict:
-    p = releases_path(place, root)
+def releases_path(place: str, root=ROOT, host: str = "zenodo.org") -> Path:
+    return Path(root) / R.PLACES[place] / RELEASES[host]
+
+
+def load_releases(place: str, root=ROOT, host: str = "zenodo.org") -> dict:
+    p = releases_path(place, root, host)
     return json.loads(p.read_text()) if p.is_file() else {"format": RELEASES_FORMAT, "releases": []}
 
 
+def release_entry(run_id: str, host: str, root=ROOT) -> dict | None:
+    _, _, place = find_run(run_id, root)
+    hits = [e for e in load_releases(place, root, host)["releases"] if e["run_id"] == run_id]
+    return hits[0] if hits else None
+
+
 def record_release(run_id: str, entry: dict, root=ROOT) -> Path:
-    """Add or update the run's entry (one per run and host) in its place's releases.json."""
+    """Add or update the run's entry in the register of its place and host (releases.json for zenodo.org,
+    releases.sandbox.json for test records)."""
     _, card, place = find_run(run_id, root)
-    doc = load_releases(place, root)
     host = entry["record"]["host"]
-    doc["releases"] = [e for e in doc["releases"] if not (e["run_id"] == run_id and e["record"]["host"] == host)]
+    doc = load_releases(place, root, host)
+    doc["releases"] = [e for e in doc["releases"] if e["run_id"] != run_id]
     doc["releases"].append({"run_id": run_id, "study_key": card["study_key"], **entry})
-    doc["releases"].sort(key=lambda e: (e["study_key"], e["run_id"], e["record"]["host"]))
-    p = releases_path(place, root)
+    doc["releases"].sort(key=lambda e: (e["study_key"], e["run_id"]))
+    p = releases_path(place, root, host)
+    p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     return p
 
@@ -491,8 +510,9 @@ def _omex_petab(folder: Path) -> list[str]:
         return [n for n in z.namelist() if "petab" in n.lower() or n.lower().endswith(("measurements.tsv", "measurement.tsv"))]
 
 
-def verify_record(folder, root=ROOT) -> list[str]:
-    """What shows that a record folder is not the registered run's, has changed, or holds data it may not hold."""
+def verify_record(folder, root=ROOT, registry: bool = True) -> list[str]:
+    """What shows that a record folder is not the registered run's, has changed, or holds data it may not hold.
+    registry=False: a record downloaded elsewhere, checked on its own (its files, schema, card and level)."""
     folder, errs = Path(folder), []
     if not (folder / "MODEL.toml").is_file() or not (folder / FILES).is_file():
         return [f"{folder}: no MODEL.toml or {FILES}: not a model record"]
@@ -505,11 +525,13 @@ def verify_record(folder, root=ROOT) -> list[str]:
     model = tomllib.loads((folder / "MODEL.toml").read_text())
     if hashlib.sha256((folder / "RUN_CARD.json").read_bytes()).hexdigest() != model["run"]["card_sha256"]:
         errs.append("RUN_CARD.json: not the card MODEL.toml names")
-    try:
-        reg, card, _ = find_run(model["id"], root)
-    except ReleaseError as e:
-        errs.append(f"the registry: {e}")
-    else:
+    reg = card = None
+    if registry:
+        try:
+            reg, card, _ = find_run(model["id"], root)
+        except ReleaseError as e:
+            errs.append(f"the registry: {e}")
+    if reg is not None:
         if (reg / "RUN_CARD.json").read_bytes() != (folder / "RUN_CARD.json").read_bytes():
             errs.append(f"RUN_CARD.json: not the registered card of {model['id']}")
         if card["bundle"]["sha256"] != model["run"]["bundle_sha256"]:
@@ -534,12 +556,12 @@ def verify_record(folder, root=ROOT) -> list[str]:
 def verify_release(run_id: str, record=None, archive_file=None, root=ROOT) -> tuple[list[str], list[str]]:
     """(errors, notes) of a run's release: the register entry, the record and the registered card, both ways."""
     errs, notes = [], []
-    _, card, place = find_run(run_id, root)
-    entries = [e for e in load_releases(place, root)["releases"] if e["run_id"] == run_id]
-    card_sha = hashlib.sha256((Path(root) / R.PLACES[place] / card["study_key"] / run_id / "RUN_CARD.json")
-                              .read_bytes()).hexdigest()
+    folder, card, place = find_run(run_id, root)
+    entries = [e for host in RELEASES for e in load_releases(place, root, host)["releases"] if e["run_id"] == run_id]
+    card_sha = hashlib.sha256((folder / "RUN_CARD.json").read_bytes()).hexdigest()
     if not entries:
-        notes.append(f"{run_id}: no release recorded in {releases_path(place, root).relative_to(root)} (no draft yet)")
+        notes.append(f"{run_id}: no release recorded in {R.PLACES[place]}/{RELEASES['zenodo.org']} or "
+                     f"{RELEASES['sandbox.zenodo.org']} (no draft yet)")
     for e in entries:
         where = f"releases.json ({e['record']['host']}, {e['record'].get('doi') or 'no DOI'})"
         if e["card_sha256"] != card_sha:
@@ -561,11 +583,11 @@ def verify_registered_releases(root=ROOT) -> list[str]:
     """Every entry of releases.json names a registered run and its card as it is now (for `pkt-models verify`)."""
     errs = []
     for place in R.PLACES:
-        for e in load_releases(place, root)["releases"]:
+        for e in (e for host in RELEASES for e in load_releases(place, root, host)["releases"]):
             try:
                 folder, _, there = find_run(e["run_id"], root)
             except ReleaseError as x:
-                errs.append(f"{releases_path(place, root).relative_to(root)}: {x}")
+                errs.append(f"{R.PLACES[place]}/{RELEASES[e['record']['host']]}: {x}")
                 continue
             if there != place:
                 errs.append(f"{e['run_id']}: released from {place}, registered {there}")

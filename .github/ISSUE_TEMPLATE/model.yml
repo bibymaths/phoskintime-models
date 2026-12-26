@@ -1,0 +1,75 @@
+name: Model
+description: One model (one run id), from plan to published record. Each later step is a comment on this issue.
+title: "model: <run id>"
+labels: ["model"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Use the study's id and DOI; never paste values, tables or figures from a paper, or private data.
+        After this issue is opened, record each step as a comment, in this form:
+
+        `YYYY-MM-DD · step · tool versions / did / changed / numbers / result / next`
+
+        e.g. `2027-01-04 · Fitted · phoskintime 0.8.0 / ran the fit the build printed / none / 4 starts, 4 converged / bundle written / register`
+  - type: input
+    id: run_id
+    attributes:
+      label: Run id
+      description: The id in runs/<id>.toml. A new fit is a new run id and a new issue.
+      placeholder: "russier2025_egf"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Fitted or unfitted
+      description: Unfitted runs are registered under unfitted/ and get no record (docs/decisions.md).
+      options: ["fitted", "unfitted"]
+    validations:
+      required: true
+  - type: input
+    id: study
+    attributes:
+      label: Study
+      description: A phoskintime-studies version (Id@vN) or a ChronosPTM study key, with its DOI
+      placeholder: "Russier2025@v1, doi:10.5281/zenodo.N"
+    validations:
+      required: true
+  - type: input
+    id: mechanism
+    attributes:
+      label: Mechanism
+      description: The mechanism file and what it assumes (drive, starting state)
+      placeholder: "the study's mechanism.toml; kinase drive prescribed in [prescribed]"
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Network source
+      description: Where the edges come from, with their licences. Non-commercial networks go by reference.
+      placeholder: "the study's network/ (ptmweave 0.5.0; PhosphoSitePlus CC BY-NC-SA 3.0, by reference)"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage
+      options: ["Planned", "Built", "Fitted", "Registered", "Released draft", "Published"]
+    validations:
+      required: true
+  - type: input
+    id: blocked
+    attributes:
+      label: Blocked by
+      description: An issue, a decision of the owner, a gap (docs/GAPS.md), or "nothing"
+      placeholder: "nothing"
+  - type: input
+    id: next
+    attributes:
+      label: Next
+      description: The next step and who takes it
+      placeholder: "the owner runs the fit command `pkt-models build` printed"
+    validations:
+      required: true

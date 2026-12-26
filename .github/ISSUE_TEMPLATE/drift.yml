@@ -1,0 +1,37 @@
+name: Drift
+description: A published model record moved with the latest tools (the drift workflow opens these itself)
+title: "drift: <run id> (<DOI>) with phoskintime <version>"
+labels: ["drift"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Drift says that newer tools compute something else for the same model; it does not say which result is right.
+        The record does not change. This is public: no values, tables or figures from a paper, and no private data.
+  - type: input
+    id: record
+    attributes:
+      label: Record
+      description: DOI and run id
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Pinned and latest
+      placeholder: "pinned phoskintime 0.8.0, latest 0.9.0"
+    validations:
+      required: true
+  - type: textarea
+    id: rows
+    attributes:
+      label: The drift row
+      description: The record's row of `pkt-models drift --json FILE`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: next
+    attributes:
+      label: Next
+      description: Does it still reproduce with its pinned tools (`pkt-models reproduce DOI --simulate`)? Is the change in the tools a fix or a regression?

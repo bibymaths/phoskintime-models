@@ -131,6 +131,91 @@ unfitted rule").
 
   Both keys are the owner's, already in use. Not legal advice.
 
+## 2026-12-26: Phase 3, records on Zenodo
+
+**Made.**
+
+- **`pkt-models zenodo draft | publish | sync`** (`src/pktmodels/zenodo.py`) copies phoskintime-studies'
+  `tools/zenodo.py`, without importing it:
+  - the token comes from `$ZENODO_TOKEN` or `$ZENODO_SANDBOX_TOKEN` and goes only in a Bearer header;
+  - it is sent only to `https://<its host>/`: any other scheme, host, port or user part is refused before anything is
+    sent, and a bucket link on another host is refused too (tested);
+  - a redirect is never followed while the token is in use (`NoRedirect`, tested on the client's own opener);
+  - the token is never printed or written (tested on the output, the registry and the record).
+- **What is uploaded:** one file per record, `<run id>-model-v1.zip`, a deterministic zip of the record folder made the
+  way phoskintime-studies makes its bundles. The name never matches the studies' `<Id>-v<n>.zip`. Its sha256 is in the
+  record's description (`sha256 <code>…</code>`), as in the studies' records.
+- **The metadata:**
+  - `upload_type` dataset, licence `cc-by-4.0` (checked at `/api/licenses/` first), the keyword `phoskintime-model`
+    (the hook P-29 proposes);
+  - the related identifiers of MODEL.toml: the study version (isDerivedFrom), the paper (references) and this kit
+    (isCompiledBy);
+  - a reserved DOI. A sandbox title starts with "TEST RECORD (sandbox)".
+- **Before any request, the publishing gate of Phase 2 applies on both hosts:** the licence record, `may_publish_values`,
+  and the network's terms through `register.check_network_licence` (the record always holds the network by
+  reference). An invented or emulated run goes to the sandbox only.
+- **The community** follows the owner's answer 2. Its ID comes from `--community` or `$PKTMODELS_ZENODO_COMMUNITY`, with
+  no default; `--no-community` names none.
+  - The kit knows the studies' communities from the data of registered runs and from the cached studies index, and
+    asks no server.
+  - On zenodo.org it refuses a community it knows is the studies', and a community it cannot place, unless
+    `--studies-index-skips-models` is given.
+  - On the sandbox it refuses the studies' sandbox community.
+- **The register:**
+  - zenodo.org entries go in `releases.json` (in git);
+  - sandbox entries go in `releases.sandbox.json`, which is not in git, as phoskintime-studies keeps
+    `zenodo/sandbox.zenodo.org.json` out of git;
+  - a published record is never drafted again: a new fit is a new run.
+- **`publish` works on the sandbox only**, as the brief requires. On zenodo.org the owner publishes on the draft's
+  page, then runs `pkt-models zenodo sync <run id>` and commits `models/releases.json`.
+- **A published record is downloaded without a token** (`download_record`). The client:
+  - follows only https redirects;
+  - checks Zenodo's md5 and the sha256 the description names;
+  - unpacks only entries under one `<run id>/` (no `..`, absolute paths, backslashes or links).
+
+**Not run:** the real sandbox, because no `$ZENODO_SANDBOX_TOKEN` is set in this session. `tests/test_zenodo_live.py`
+is the gate test (draft, publish, download by DOI with the same sha256, reproduce from empty caches). The owner runs
+it. It was tested against an in-memory Zenodo only (`tests/test_zenodo.py`).
+
+## 2026-12-26: Phase 4, reproduce and drift
+
+**Made.**
+
+- **`pkt-models reproduce <DOI | run id> --simulate`** runs the record's own `simulate.py --check` (phoskintime's
+  `api.simulate`) and reports pass or fail, with times. The environment is a new venv made by `uv sync --locked` from
+  the record's `uv.lock`; `--fresh-cache` adds an empty uv cache. A DOI is downloaded and checked on its own
+  (`verify_record(registry=False)`); a run id uses `work/records/<run id>`, or a record made now from the registry.
+  `--here` uses the kit's own interpreter, and is meant for tests. These runs are simulations, not fits, so they are
+  allowed in an automated session. A record that reproduces has not been validated by that.
+- **`--refit`:**
+  - for a phoskintime-studies run it fetches the study version and builds the record's run spec again, with
+    `study check`;
+  - for a ChronosPTM run it gives the fetch and build commands, since the pack and the API are the owner's;
+  - in both cases it prints the fit command and runs no fit.
+- **`--compare BUNDLE`** compares a refit's bundle with the record: the SBML parameters and the timecourse at the
+  record's times. It reports the size of the difference, not a verdict.
+- **`pkt-models drift`:**
+  - takes every published record in `models/releases.json` (or the sandbox's, with `--sandbox`), plus any `--record`
+    folders;
+  - simulates each one in a single new venv holding the latest phoskintime and everything it needs;
+  - a record "moved" when its `simulate.py --check` fails there.
+- **`.github/workflows/drift.yml`** runs on Mondays and on demand, with `contents: read` and `issues: write`. It opens
+  one issue per record that moved, labelled `drift` (`tools/drift_issues.py`), never a second one for the same title.
+  Reason: a record does not change, so drift is a finding about the tools, to be looked at, not fixed in the record.
+- **Times, measured here on an invented run's record:**
+  - `--simulate --here`: about 6 s;
+  - a venv from uv.lock, offline from uv's cache: 12.7 s;
+  - a venv from uv.lock with an empty uv cache (everything from PyPI; the Python interpreter itself not downloaded
+    again): 16.3 s in total, of which 5.6 s for the environment and 7.7 s to simulate;
+  - drift against the latest releases (phoskintime 0.8.0, the pinned version): 3.0 s for the environment and 7.7 s
+    per record. It moved nothing.
+
+**Not run:**
+- reproducing the sandbox record by its DOI, which needs the sandbox record first (Phase 3);
+- the drift workflow on GitHub (nothing is pushed);
+- `--refit` against the published studies index (no study version is published yet). It was tested against a local
+  index.
+
 ## The questions the owner answered
 
 Asked at the Phase 1 gate; answered above (2026-12-26).

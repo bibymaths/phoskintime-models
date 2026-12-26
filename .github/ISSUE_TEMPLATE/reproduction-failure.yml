@@ -1,0 +1,45 @@
+name: Reproduction failure
+description: A published model record does not reproduce with `pkt-models reproduce --simulate`
+title: "reproduction: <run id> (<DOI>)"
+labels: ["reproduction"]
+body:
+  - type: markdown
+    attributes:
+      value: "This is public. Paste the report; do not paste values, tables or figures from a paper, or private data."
+  - type: input
+    id: doi
+    attributes:
+      label: Record
+      description: The record's DOI (10.5281/zenodo.N) and the run id
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: Exactly what you ran
+      render: shell
+      placeholder: "uv run pkt-models reproduce 10.5281/zenodo.N --simulate --fresh-cache"
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: The JSON that reproduce printed (rows, rows_differing, max_abs_difference, phoskintime, times)
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, CPU architecture, uv version, and whether the venv was made from the record's uv.lock
+      placeholder: "Ubuntu 24.04, x86_64, uv 0.10.x, new venv from uv.lock"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Did `simulate.py --check` in the record folder agree? Did the download's sha256 match the record?

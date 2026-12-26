@@ -77,6 +77,36 @@ pkt-models verify-release
 pkt-models verify-release <run_id>
 pkt-models verify-release --record
 pkt-models verify-release --archive
+pkt-models zenodo
+pkt-models zenodo draft
+pkt-models zenodo draft <run_id>
+pkt-models zenodo draft --record
+pkt-models zenodo draft --sandbox
+pkt-models zenodo draft --community
+pkt-models zenodo draft --no-community
+pkt-models zenodo draft --studies-index-skips-models
+pkt-models zenodo publish
+pkt-models zenodo publish <run_id>
+pkt-models zenodo publish --sandbox
+pkt-models zenodo sync
+pkt-models zenodo sync <run_id>
+pkt-models zenodo sync --sandbox
+pkt-models reproduce
+pkt-models reproduce <ref>
+pkt-models reproduce --simulate
+pkt-models reproduce --refit
+pkt-models reproduce --compare
+pkt-models reproduce --here
+pkt-models reproduce --offline
+pkt-models reproduce --fresh-cache
+pkt-models reproduce --index
+pkt-models reproduce --out
+pkt-models drift
+pkt-models drift --record
+pkt-models drift --sandbox
+pkt-models drift --here
+pkt-models drift --json
+pkt-models drift --out
 pkt-models page
 pkt-models page <run>?
 pkt-models page --port
@@ -578,6 +608,11 @@ model.omex  release-model: the COMBINE archive of the record
 CITATION.cff  release-model: how to cite the record
 uv.lock  release-model: the record's environment, pinned to the kit's lock
 releases.json  zenodo draft: models/releases.json, private/models/releases.json, the register of records
+releases.sandbox.json  zenodo draft --sandbox: the register of test records (not in git)
+<run id>-model-v1.zip  zenodo draft: the record as one deterministic zip, the file of the Zenodo record
+work/records/<run id>  zenodo draft: the record folder, when --record is not given
+reproduce-<run id>.json  reproduce --simulate: the report (work/reproduce/)
+drift.json  drift: one row per record (work/drift/, and --json)
 ```
 
 ## Agreed removals
