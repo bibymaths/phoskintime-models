@@ -114,7 +114,9 @@ unfitted rule").
   (`api.simulate`, preset `timecourse`). It is compared with `rtol = 1e-5` and `atol = 1e-8` (`numpy.isclose`), and
   every row of one table must be in the other. A change of 1 % in one value fails (tested).
 - **The record's environment** is a `pyproject.toml` that needs phoskintime only, at the kit's version, plus a
-  `uv.lock` made offline from uv's cache and pinned to the kit's own lock. So the record runs what the release ran.
+  `uv.lock` pinned to the kit's own lock: made offline from uv's cache when the cache holds the packages, otherwise from
+  the index (CI's cache did not hold phoskintime, and 31 tests failed there; fixed 2026-12-26). Every version is pinned
+  either way, so the record runs what the release ran.
 - **The record's own files are CC-BY-4.0:** model, curves and scripts are model output, not data. At the data level the
   data are under `DATA_LICENSE.md`. *The owner may choose another licence for the record files.*
 - **The register of records** is `models/releases.json`, and `private/models/releases.json` for private runs. One entry

@@ -189,7 +189,7 @@ def _related(study: dict) -> list[dict]:
 
 def lock_environment(folder: Path, kit_lock: Path = ROOT / "uv.lock") -> dict:
     """pyproject.toml and uv.lock of the record: phoskintime at the version the kit runs, every package pinned to the
-    kit's own lock (`uv lock --offline`: from uv's cache, so the record runs what the release ran)."""
+    kit's own lock (`uv lock`, offline from uv's cache when it can, so the record runs what the release ran)."""
     lock = tomllib.loads(kit_lock.read_text())
     pins = {p["name"]: p["version"] for p in lock["package"] if (p.get("source") or {}).get("registry")}
     if "phoskintime" not in pins:
@@ -205,9 +205,13 @@ def lock_environment(folder: Path, kit_lock: Path = ROOT / "uv.lock") -> dict:
             "# was made with (uv.lock). `uv run --locked python simulate.py` installs exactly these.\n" + tomlkit.dumps(doc))
 
     def relock():
+        # offline first (uv's cache, no network); a cache without these packages (a fresh machine, CI) locks from
+        # the index instead. Every version is pinned by constraint-dependencies either way, so the lock is the same.
         r = subprocess.run(["uv", "lock", "--offline", "--quiet"], cwd=folder, capture_output=True, text=True)
         if r.returncode:
-            raise ReleaseError(f"uv lock --offline in the record failed: {r.stderr.strip()[-600:]}")
+            r = subprocess.run(["uv", "lock", "--quiet"], cwd=folder, capture_output=True, text=True)
+        if r.returncode:
+            raise ReleaseError(f"uv lock in the record failed: {r.stderr.strip()[-600:]}")
 
     write(pins); relock()
     used = {p["name"]: p["version"] for p in tomllib.loads((folder / "uv.lock").read_text())["package"]
