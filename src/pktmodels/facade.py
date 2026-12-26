@@ -112,6 +112,40 @@ class Study:
         self.data, self.curves, self.network = Data(self), Curves(self), Network(self)
         self.kinases, self.tfs, self.model, self.gaps = Kinases(self), TFs(self), Model(self), Gaps(self)
 
+    @classmethod
+    def from_study(cls, spec: str, folder=None, *, index: str | None = None, offline: bool = False,
+                   title: str | None = None, mapping=None, show=False) -> "Study":
+        """A Study on a published phoskintime-studies version (`pkt-models fetch --study`): the bundle is resolved
+        through the studies index, its sha256 checked, and its study folder copied to `folder` as published.
+
+        Args:
+            spec: the version, such as "Russier2025@v1".
+            folder: where the study folder goes (default ./<id>-<version>). A folder that already holds this version
+                is kept as it is (your changes stay); one that holds anything else is refused.
+            index: the studies index (a path or an https URL; default $PKTMODELS_STUDY_INDEX, else the studies
+                repository's index.json). offline: read only a local index and the cache.
+            title, mapping, show: as for Study.
+        """
+        import json
+        import shutil
+        import tomllib
+        from pktmodels import studies
+        sid, ver = studies.parse(spec)
+        root = Path(folder or f"{sid}-{ver}").expanduser().resolve()
+        if root.exists() and any(root.iterdir()):
+            rec = root / "study.toml"
+            have = tomllib.loads(rec.read_text(encoding="utf-8")) if rec.is_file() else {}
+            if (have.get("id"), have.get("version")) != (sid, ver):
+                raise FileExistsError(f"{root} holds {have.get('id', 'another folder')}@{have.get('version', '?')}, not "
+                                      f"{spec}: give another folder")
+            say(f"{root}: {spec} is here already; kept as it is")
+            return cls(root, title, mapping=mapping, offline=offline, show=show)
+        fetched = root / ".pktmodels" / "fetched" / f"{sid}-{ver}"
+        ref = json.loads(studies.to_fetched(spec, fetched, index=index, offline=offline).read_text())
+        shutil.copytree(studies.study_folder(fetched), root, dirs_exist_ok=True)
+        say(f"{root}: {spec} (doi {ref['doi']}, bundle sha256 {ref['bundle_sha256'][:12]}...), as published")
+        return cls(root, title, mapping=mapping, offline=offline, show=show)
+
     def __repr__(self) -> str:
         return f"Study({str(self.root)!r}, title={self.title!r})"
 

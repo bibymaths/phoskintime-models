@@ -43,4 +43,7 @@ packages = ["src/pktmodels"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# live: needs the network (sandbox.zenodo.org); run with `pytest -m live`, skipped otherwise
+markers = ["live: talks to a real server (sandbox.zenodo.org); skipped unless -m live"]
+addopts = "-m 'not live'"
 

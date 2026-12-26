@@ -36,6 +36,8 @@ pkt-models fetch
 pkt-models fetch --api
 pkt-models fetch --records
 pkt-models fetch --pack
+pkt-models fetch --study
+pkt-models fetch --index
 pkt-models fetch --out
 pkt-models fetch --emulate
 pkt-models fetch --mapping
@@ -86,6 +88,7 @@ pktmodels.View
 Study.bundle(self, out=None, **options)
 Study.explore(self, **options)
 Study.export(self, folder, figures='pdf')
+Study.from_study(cls, spec, folder=None, *, index=None, offline=False, title=None, mapping=None, show=False)
 Study.help(self, print_it=True)
 Study.ids(self, again=False)
 Study.report(self, file)
@@ -276,6 +279,7 @@ through, except the `[networkmodel]` keys the study folder sets itself.
 [run] gene
 [run] id
 [run] kinase
+[run] study
 [run] study_key
 [model] mechanism
 [prescribed] drive
@@ -404,7 +408,61 @@ RUN_CARD.json starting_fraction.initial_state
 RUN_CARD.json starting_fraction.statement
 RUN_CARD.json study_files_sha256
 RUN_CARD.json study_key
+RUN_CARD.json study_source
+RUN_CARD.json study_source.bundle_sha256
+RUN_CARD.json study_source.concept_doi
+RUN_CARD.json study_source.config
+RUN_CARD.json study_source.deviations
+RUN_CARD.json study_source.doi
+RUN_CARD.json study_source.index_host
+RUN_CARD.json study_source.index_url
+RUN_CARD.json study_source.mechanism
+RUN_CARD.json study_source.network
+RUN_CARD.json study_source.source
+RUN_CARD.json study_source.study
+RUN_CARD.json study_source.study_key
 RUN_CARD.json visibility
+data_ref.json (study version) author_year
+data_ref.json (study version) bundle_format
+data_ref.json (study version) bundle_licence
+data_ref.json (study version) bundle_md5
+data_ref.json (study version) bundle_sha256
+data_ref.json (study version) concept_doi
+data_ref.json (study version) conditions
+data_ref.json (study version) data_origin
+data_ref.json (study version) deviations
+data_ref.json (study version) doi
+data_ref.json (study version) emulated
+data_ref.json (study version) file
+data_ref.json (study version) id
+data_ref.json (study version) index_community
+data_ref.json (study version) index_generated
+data_ref.json (study version) index_host
+data_ref.json (study version) index_url
+data_ref.json (study version) layers
+data_ref.json (study version) local_index
+data_ref.json (study version) n_sites
+data_ref.json (study version) n_unmapped_records
+data_ref.json (study version) network_sha256
+data_ref.json (study version) paper_doi
+data_ref.json (study version) paper_licence
+data_ref.json (study version) published
+data_ref.json (study version) record
+data_ref.json (study version) replicates
+data_ref.json (study version) retrieved_utc
+data_ref.json (study version) source
+data_ref.json (study version) stage
+data_ref.json (study version) study
+data_ref.json (study version) study_folder
+data_ref.json (study version) study_time_unit
+data_ref.json (study version) time_unit
+data_ref.json (study version) times
+data_ref.json (study version) tools
+data_ref.json (study version) unmapped_by_status
+data_ref.json (study version) value_type
+data_ref.json (study version) value_types
+data_ref.json (study version) version
+data_ref.json (study version) via
 data_ref.json api_mode
 data_ref.json api_url
 data_ref.json api_version
@@ -501,6 +559,9 @@ entities.csv  Study.network.build: the entities given to ptmweave
 {self.layer}_long.csv  Study.curves.fit: the long table given to ptmcurve
 {stem}.csv  Study.export: tables/<name>.csv
 mapping.csv  weave: a mapping table written for ptmweave
+index.{host}.json  fetch --study: the studies index, cached per host
+study.toml  fetch --study: the study version's record, checked against the index; build: copied with the bundle
+.part-  fetch --study: a download in progress, kept only when its sha256 is the index's
 ```
 
 ## Agreed removals

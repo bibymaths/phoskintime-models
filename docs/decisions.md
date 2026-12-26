@@ -1,0 +1,96 @@
+# Decisions
+
+What was decided while the kit learned to take studies from phoskintime-studies and to publish models as Zenodo
+records, with the date and the reason. **Made** means decided while building, and the owner may change it. **Owner**
+means it waits for the owner and nothing depends on it yet. None of this is legal advice.
+
+## 2026-12-26: Phase 0, the inventory
+
+**Made.** `docs/inventory.md` lists what the kit offers at 0.2.0 (`fffc58a`): the command line, the Python API, the run
+spec, the run card with the index and `data_ref.json`, and the files the kit writes. `tools/check_inventory.py` compares
+it with the code; `tests/test_inventory.py` runs it with the tests. Reason: the brief says that nothing the kit does today
+may be lost, and a list that a test reads is the only way to show that. Behaviour behind the surface (the refusals, the
+licence gate, the public-safety and release checks) stays held by the existing tests. Additions are listed with
+`--write`. A removal fails unless the block "Agreed removals" names it with the date and where the owner agreed.
+
+## 2026-12-26: Phase 1, a study version as the data of a run
+
+**Made.**
+
+- **A version is named exactly** (`Russier2025@v1`). The studies repository's `tools/fetch.py` also takes a bare id for
+  the latest version. The kit refuses that: a run names the data it was fitted to, and "the latest" changes.
+- **The resolution is copied, not imported** (`src/pktmodels/studies.py`), from the studies' `tools/fetch.py`:
+  - the index format and host are checked (`zenodo.org` or `sandbox.zenodo.org`);
+  - the DOI's record must serve the file the index names, from the index's host;
+  - only https is read;
+  - the sha256 and md5 must be the index's, or nothing is kept.
+
+  Two things are added:
+  - unpacking refuses any entry outside `<id>/`, an absolute or `..` path, or a link, before anything is written;
+  - `study.toml` must name the id, version and format the index gives.
+- **The default index** is `https://raw.githubusercontent.com/bibymaths/phoskintime-studies/main/index.json`. It can be
+  changed with `--index` or `$PKTMODELS_STUDY_INDEX`. *No index has been published yet, so this URL is where the kit will
+  look, not a file that exists. The owner should confirm it once the studies repository publishes its index.*
+- **The cache** is `$PKTMODELS_CACHE`, else `~/.cache/pktmodels`, with `studies/<host>/<id>/<version>/<file>` and
+  `index.<host>.json` under it.
+- **Ids are the workbook's own.** A phospho row takes its `ptm_id`. A protein or mRNA row takes its accession, which is how
+  phoskintime reads a study folder without an id table. The kit checks that the rows phoskintime would send to
+  `ptmweave map` (`phoskintime.study.folder.entities`) are the ones it lists; otherwise the fetch is refused. No
+  value, unit, value type or site name is changed. `data.xlsx` in the fetched folder is the bundle's file, byte for
+  byte.
+- **`[prescribed]` and `--drive` are refused with `[run] study`** for now. Reason: a study version's data are used as
+  published. Prescribed inputs live in the run spec (rule 4), and mixing them into a published workbook needs its own
+  design. Ask for it if a study needs it.
+- **`build` copies the bundle's study folder whole**, then writes the run's settings (`[fit]`, `[config.<table>]`) over
+  the bundle's `config.toml`. The bundle's own files (`study.toml`, `README.md`, `curate.py`, `FILES.tsv`,
+  `rows_provenance.csv`, `left_out.csv`) stay in the study folder, so the run's bundle records their hashes. The bundle's
+  `mechanism.toml` and `network/` are used unless the run spec gives `[model] mechanism` or `[network]`.
+  `pkt_build.json`, and from it the run card's `study_source`, say which was used.
+- **A published deviation stays** (`study.toml [[deviations]]`, already applied in the bundle's `config.toml`), unless
+  the run spec states that key itself in `[fit]` or `[config.<table>]`. The kit's own defaults never overwrite one:
+  `lambda_*` from the measured layers, seed 42, 4 starts. Reason: Tsirvouli2026 publishes `lambda_protein = 0`,
+  because its protein sheet is empty, and a default must not undo a choice the study recorded with a reason. The
+  record lists the deviations kept and those the run spec overrode, and `register` checks the folder by the same rule.
+- **The run card has a new top-level `study_source`:** source, version, DOI, bundle sha256, index, and which config,
+  mechanism and network were used. A ChronosPTM run's card has it too, holding the source and study key. It is an
+  addition: no field was removed or renamed, and `card_version` stays 4. `data_changes` (card and `DATA_LICENSE.md`)
+  now depends on the source. A study version's text says that the values are the published ones and points to the
+  bundle's `[[derived]]` and `left_out.csv`.
+- **Public registration** of a run from a study version needs a study read through the published zenodo.org index: not a
+  local index, not the sandbox. The licence gate applies as before.
+- **The licence record** `licences/<id>.toml` is drafted by `fetch --study` from the bundle's `study.toml` and the
+  network manifest, and only when no record exists. `numeric_values_ok` and `redistribute_data` are left out, with a
+  comment saying they are the owner's decision. Until both are set the record does not load (`licence.load` refuses).
+  A private registration then records the licence as "unknown", as it does for any study without a record, and nothing
+  is registered public.
+- **`pytest -m live`** runs the tests that talk to a real server. They are deselected by default, so CI and `pytest`
+  never touch the network.
+
+## Waiting for the owner
+
+These decide Phases 2 to 4. Nothing has been built for them yet.
+
+1. **One Zenodo record per registered run, in place of a repository per model** (`docs/MODEL_REPOS.md`, a plan that was
+   never built). Each record is immutable, as a registered run is. It has a DOI, holds one `phoskintime-model/1` folder
+   (`RUN_CARD.json`, `MODEL.toml`, SBML, a COMBINE archive, `simulate.py`, `expected/` curves, `README.md`,
+   `CITATION.cff`, and `uv.lock` so the tools can be installed again), and needs no repository to be kept up. The brief
+   asks for this. *Confirm it, and MODEL_REPOS.md will be rewritten to match.*
+2. **Which Zenodo community** the model records go to: the studies' community, or a new one for the models.
+3. **Kinase Library edges (CC BY-NC-SA 3.0)** in a model's network. There are two ways:
+   - (a) The record is licensed CC BY-NC-SA, which is compatible: the share-alike and non-commercial terms then cover
+     the whole record.
+   - (b) The network goes by reference: the record holds the network's manifest, hashes and build command, not its
+     edges. This is what the kit already does for a `no_redistribution` network (GAPS P-16). The record keeps its
+     open licence, and `simulate.py` rebuilds the network with ptmweave.
+
+   Recommendation: (b). The models stay open, and the Kinase Library's terms are not carried into records that hold
+   none of its data.
+4. **Unfitted models** (`register --unfitted`). Today they are kept under `unfitted/`, never listed as models, and would
+   get no record. Two options:
+   - (a) Keep the rule: no record for an unfitted run.
+   - (b) Allow a record marked `fitted = false` that holds the model definition only: the mechanism, the network, the
+     start values and SBML. It has no `expected/` curves, because nothing was fitted, and it is never listed with the
+     fitted models.
+
+   Recommendation: (a) until a study needs (b). An unfitted record is easily cited as a model of the data, which it is
+   not. *The rule and the code stay as they are until the owner decides.*

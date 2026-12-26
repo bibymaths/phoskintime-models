@@ -179,7 +179,8 @@ def card_surface() -> list[str]:
                 items.append(f"RUN_CARD.json {t.slice.value}")
                 if isinstance(node.value, ast.Dict):
                     items += [f"RUN_CARD.json {k}" for k in _dict_keys(node.value, t.slice.value + ".")]
-    for field, fn in (("labels", "provenance_labels"), ("data_source", "_data_source"), ("fit_status", "fit_status")):
+    for field, fn in (("labels", "provenance_labels"), ("data_source", "_data_source"), ("fit_status", "fit_status"),
+                      ("study_source", "_study_source")):
         ret = [n.value for n in ast.walk(_function(tree, fn)) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)]
         items += [f"RUN_CARD.json {field}.{k}" for r in ret for k in _dict_keys(r, "")]
     lic = next(t for t in ast.walk(_function(tree, "_licence_card")) if isinstance(t, ast.Tuple))
@@ -189,6 +190,10 @@ def card_surface() -> list[str]:
     for node in ast.walk(_function(fetch_tree, "to_study")):
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "data_ref" and isinstance(node.value, ast.Dict):
             items += [f"data_ref.json {k}" for k in _dict_keys(node.value, "")]
+    # data_ref.json of a phoskintime-studies version (`fetch --study`)
+    for node in ast.walk(_function(ast.parse((PKG / "studies.py").read_text()), "to_fetched")):
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "data_ref" and isinstance(node.value, ast.Dict):
+            items += [f"data_ref.json (study version) {k}" for k in _dict_keys(node.value, "")]
     for node in ast.walk(cli_tree):
         if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "update" \
                 and getattr(node.func.value, "id", "") == "ref" and isinstance(node.args[0], ast.Dict):

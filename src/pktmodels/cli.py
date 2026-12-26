@@ -13,8 +13,10 @@ def main(argv=None):
     for a in ("uniprot", "gene", "ptm", "doi"): p.add_argument("--" + a, required=True)
     p.add_argument("--disease-doid", default="Unknown"); p.add_argument("--license", default="unknown", dest="license_id")
     p.add_argument("--value-type", help="what the values are (written to metadata.json), such as intensity")
-    f = sub.add_parser("fetch", help="ChronosPTM records -> data.xlsx, long.csv (ptmcurve) and data_ref.json")
-    f.add_argument("--api", help="base URL of ChronosPTM; the study is found by the pack's study key"); f.add_argument("--records"); f.add_argument("--pack", required=True)
+    f = sub.add_parser("fetch", help="ChronosPTM records, or a phoskintime-studies version, -> data.xlsx, long.csv (ptmcurve) and data_ref.json")
+    f.add_argument("--api", help="base URL of ChronosPTM; the study is found by the pack's study key"); f.add_argument("--records"); f.add_argument("--pack", help="the study pack (needed for ChronosPTM)")
+    f.add_argument("--study", help="a phoskintime-studies version, such as Russier2025@v1, instead of ChronosPTM records")
+    f.add_argument("--index", help="with --study: the studies index (a path or an https URL; default $PKTMODELS_STUDY_INDEX, else the studies repository's index.json)")
     f.add_argument("--out", required=True)
     f.add_argument("--emulate", action="store_true", help="offline: run the documented ETL steps on the pack instead of calling the API")
     f.add_argument("--mapping", help="ptmweave identifier mapping table (default: ptmweave's cached UniProt table)"); f.add_argument("--cache", help="ptmweave cache folder"); f.add_argument("--offline", action="store_true")
@@ -37,7 +39,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "pack":
         print(P.pack(a.long_csv, a.out_root, a.key, a.figure, a.panel, a.series_label, uniprot=a.uniprot, gene=a.gene, ptm=a.ptm, doi=a.doi, disease_doid=a.disease_doid, license_id=a.license_id, value_type=a.value_type)); return 0
+    if a.cmd == "fetch" and a.study:
+        if a.pack or a.api or a.records or a.emulate:
+            ap.error("fetch --study takes the data from the study version: give no --pack, --api, --records or --emulate")
+        return _fetch_study(a)
     if a.cmd == "fetch":
+        if not a.pack:
+            ap.error("fetch needs --pack (a ChronosPTM study) or --study ID@VERSION (a phoskintime-studies version)")
         meta = json.loads((Path(a.pack) / "metadata.json").read_text())
         study = {}
         if a.emulate:
@@ -74,7 +82,7 @@ def main(argv=None):
         return 0
     if a.cmd == "register":
         spec = B.load_run(a.spec)
-        print(R.register(a.bundle, spec, a.fetched, a.study_dir, spec_path=a.spec, mechanism_path=ROOT / spec["model"]["mechanism"], allow_synthetic=a.allow_synthetic,
+        print(R.register(a.bundle, spec, a.fetched, a.study_dir, spec_path=a.spec, mechanism_path=B.mechanism_file(spec, ROOT, a.fetched), allow_synthetic=a.allow_synthetic,
                          allow_unconverged=a.allow_unconverged, unfitted=a.unfitted, allow_network_mismatch=a.allow_network_mismatch, visibility="public" if a.public else "private", drive=a.drive))
         return 0
     if a.cmd == "export-public":
@@ -86,6 +94,25 @@ def main(argv=None):
         page.Server(page.Page(page.run_folder(a.run) / "page"), a.port).serve_forever(); return 0
     if a.cmd == "verify":
         e = R.verify(); print("OK" if not e else "\n".join(e)); return 1 if e else 0
+
+
+def _fetch_study(a) -> int:
+    """fetch --study: the fetched folder of a phoskintime-studies version, and a draft of its licence record."""
+    from . import studies
+    ref_path = studies.to_fetched(a.study, a.out, index=a.index, offline=a.offline)
+    ref = json.loads(ref_path.read_text())
+    print(f"{a.out}: {a.study} (doi {ref['doi']}, bundle sha256 {ref['bundle_sha256'][:12]}...): {ref['layers']} entities "
+          f"per layer, time unit {ref['study_time_unit']}, values {ref['value_types']}")
+    draft = ROOT / "licences" / f"{ref['id']}.toml"
+    if draft.exists():
+        print(f"licence record: {draft.relative_to(ROOT)} exists; left as it is")
+    else:
+        draft.parent.mkdir(parents=True, exist_ok=True)
+        draft.write_text(studies.licence_draft(studies.study_folder(a.out), ref))
+        print(f"licence record: drafted {draft.relative_to(ROOT)} from the bundle's study.toml. numeric_values_ok and "
+              "redistribute_data are left unset: they are the owner's decision, and until both are set the record does "
+              "not load and nothing of this study is registered public")
+    return 0
 
 
 if __name__ == "__main__":

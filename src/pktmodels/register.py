@@ -8,6 +8,7 @@ import pandas as pd
 from . import licence as L
 from . import build as B
 from . import fetch as F
+from . import studies as SS
 from .fetch import SOURCE_REAL, is_emulated, read_sheets
 from .util import ROOT, sha256_file
 
@@ -39,6 +40,10 @@ def _cards(root: Path, visibility: str) -> list[Path]:
 
 
 def _data_source(ref: dict) -> dict:
+    if SS.is_study_source(ref):
+        where = "a local index (not published)" if ref.get("local_index") else f"the index on {ref.get('index_host')}"
+        return {"kind": f"phoskintime-studies {ref.get('study')} (doi {ref.get('doi')}), through {where}",
+                "source": ref.get("source"), "emulated": False}
     if is_emulated(ref):
         kind = "emulated, not served by ChronosPTM"
     elif ref.get("source") != SOURCE_REAL:
@@ -89,7 +94,13 @@ def _licence(key: str, root, public: bool) -> dict:
 
 
 def _require_api(key: str, ref: dict) -> None:
-    """Public runs: only records that this kit read from the ChronosPTM API itself."""
+    """Public runs: only records that this kit read from the ChronosPTM API itself, or a study version read through the
+    published zenodo.org index (not a local index, not the sandbox)."""
+    if SS.is_study_source(ref):
+        if ref.get("local_index") or ref.get("index_host") != "zenodo.org" or ref.get("via") != "index":
+            raise ValueError(f"{key}: the study version was not read through the published zenodo.org index (index "
+                             f"{ref.get('index_url')!r} on {ref.get('index_host')!r}); refusing to register the run as public")
+        return
     if is_emulated(ref):
         raise ValueError(f"{key}: the records were emulated, not served by ChronosPTM; refusing to register the run as public")
     if ref.get("source") != SOURCE_REAL or ref.get("via") != "api":
@@ -101,6 +112,13 @@ def _licence_card(lic: dict) -> dict:
     return {k: lic.get(k) for k in ("doi", "license", "redistribute_data", "numeric_values_ok", "attribution")}
 
 
+def data_changes(ref: dict) -> str:
+    """What was done to the values before the fit, by source."""
+    if SS.is_study_source(ref):
+        return SS.data_changes(ref)
+    return DATA_CHANGES
+
+
 def _data_licence_text(run: dict, studies: list[tuple[str, str, dict, dict]]) -> str:
     """DATA_LICENSE.md of a public run. studies: (role, key, licence record, data_ref)."""
     out = [f"# Data licence: {run['id']}", "", "The bundle in this folder contains the study data listed here. They are covered by the "
@@ -108,7 +126,7 @@ def _data_licence_text(run: dict, studies: list[tuple[str, str, dict, dict]]) ->
     for role, key, lic, ref in studies:
         url = L.URLS.get(lic["license"])
         out += ["", f"## {role}: {key}", "", str(lic["attribution"]).strip(), "", f"- Source: https://doi.org/{lic['doi']}",
-                f"- Licence: {lic['license']}" + (f" ({url})" if url else ""), f"- Changes: {DATA_CHANGES}",
+                f"- Licence: {lic['license']}" + (f" ({url})" if url else ""), f"- Changes: {data_changes(ref)}",
                 f"- Origin of the values: {ref.get('data_origin') or 'not recorded'}"]
     return "\n".join(out + ["", "The fitted parameters and curves in the bundle are model output, not data of these studies.", ""])
 
@@ -155,30 +173,53 @@ def identity_mismatches(bundle: Path, man: dict, spec: dict, fetched, study_dir,
         out.append(f"run id: the bundle is from run {have!r}, the spec says {run['id']!r}")
     sheets, data_ref = B.fetched_data(fetched)
     key = data_ref.get("author_year") or "not recorded"
-    if key != run["study_key"]:
-        out.append(f"study key: the fetched folder is from {key!r}, the spec says {run['study_key']!r}")
+    if key != B.study_key(spec):
+        out.append(f"study key: the fetched folder is from {key!r}, the spec says {B.study_key(spec)!r}")
+    from_bundle = SS.is_study_source(data_ref)
+    if from_bundle != ("study" in run):
+        out.append("data source: the spec and the fetched folder name different sources (ChronosPTM, phoskintime-studies)")
+        return out
+    if from_bundle and data_ref.get("study") != run["study"]:
+        out.append(f"study version: the fetched folder holds {data_ref.get('study')!r}, the spec says {run['study']!r}")
     ran = man["study"]["files_sha256"]
     there = _folder_files(study_dir)
     if changed := sorted(k for k in {*ran, *there} if ran.get(k) != there.get(k)):
         out.append(f"study folder: the bundle ran other files than {study_dir.name}/ holds: {', '.join(changed)}")
         return out
-    want, prescribed = B.study_tables(spec, sheets, data_ref, drive_data)
+    if from_bundle:                 # the bundle's workbook as published, and its own ids (no id table in the folder)
+        want, prescribed = {k: v for k, v in sheets.items() if k != "ids"}, []
+    else:
+        want, prescribed = B.study_tables(spec, sheets, data_ref, drive_data)
     used = read_sheets(study_dir / "data.xlsx")
     if sorted(used) != sorted(want):
         out.append(f"data.xlsx: sheets {sorted(used)}, spec + fetched folder give {sorted(want)}")
-    for name in F.ID_FILES:
+    for name in () if from_bundle else F.ID_FILES:
         if sha256_file(study_dir / name) != sha256_file(Path(fetched) / name):
             out.append(f"{name}: the study folder's is not the fetched folder's")
     for name in ("phospho", "protein", "mrna"):
         if name in want and name in used and (diff := _same_table(used[name], want[name])):
             out.append(f"data.xlsx sheet {name}: {diff}")
     config = tomllib.loads((study_dir / "config.toml").read_text())
-    for table, values in B.settings(spec, prescribed, B.measured_layers(sheets)).items():
+    stated = B.bundle_settings(spec, sheets, data_ref)[0] if from_bundle else B.settings(spec, prescribed, B.measured_layers(sheets))
+    for table, values in stated.items():
         if wrong := sorted(k for k, v in values.items() if not isinstance(v, dict) and config.get(table, {}).get(k) != v):
             out.append(f"config.toml [{table}]: {', '.join(wrong)} differ from the spec")
     if mechanism_path and sha256_file(mechanism_path) != sha256_file(study_dir / "mechanism.toml"):
         out.append("mechanism: the study folder's mechanism.toml is not the spec's mechanism file")
     return out
+
+
+def _study_source(data_ref: dict, study_dir) -> dict:
+    """Where the run's data came from and, for a study version, which of its files the study folder used."""
+    if not SS.is_study_source(data_ref):
+        return {"source": data_ref.get("source"), "study_key": data_ref.get("author_year")}
+    built = Path(study_dir) / B.BUILD_RECORD
+    used = (json.loads(built.read_text()).get("study_source") or {}) if built.is_file() else {}
+    return {"source": SS.SOURCE, "study": data_ref.get("study"), "doi": data_ref.get("doi"),
+            "concept_doi": data_ref.get("concept_doi"), "bundle_sha256": data_ref.get("bundle_sha256"),
+            "index_url": data_ref.get("index_url"), "index_host": data_ref.get("index_host"),
+            "config": used.get("config"), "mechanism": used.get("mechanism"), "network": used.get("network"),
+            "deviations": used.get("deviations")}
 
 
 def fit_status(metadata: dict) -> dict:
@@ -403,12 +444,13 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
     drive_data = B.load_drive(spec, drive)
     sheets, data_ref = B.fetched_data(fetched)
     measured_keys = sorted({d["study_key"] for d in B.drives(spec) if d["kind"] == "measured"})
+    key = B.study_key(spec)
     if public:
-        _require_api(run["study_key"], data_ref)
+        _require_api(key, data_ref)
         if drive_data:
             _require_api(measured_keys[0], drive_data[1])
-    lic = _licence(run["study_key"], root, public)
-    studies = [("Fitted series", run["study_key"], lic, data_ref)]
+    lic = _licence(key, root, public)
+    studies = [("Fitted series", key, lic, data_ref)]
     if drive_data:
         drive_lic = _licence(measured_keys[0], root, public)
         studies.append(("Measured drive", measured_keys[0], drive_lic, drive_data[1]))
@@ -421,30 +463,30 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         raise MismatchError(f"a KinOpt/TFOpt result was fitted on another network ({', '.join(allowed)}). Give "
                             "--allow-network-mismatch to register the run; the run card then says so")
     if public:
-        check_network_licence(network, L.load(run["study_key"], root), run["study_key"], edges_in_bundle(bundle))
+        check_network_licence(network, L.load(key, root), key, edges_in_bundle(bundle))
         if found := local_paths(bundle):
             raise ValueError(f"the bundle names a home folder in {', '.join(found)}; refusing to publish it. Fit again from "
                              "a neutral folder (docs/LICENSING.md): a bundle cannot be edited")
     root = Path(root)
     places = UNFITTED if unfitted else PLACES
     for place in (*PLACES.values(), *UNFITTED.values()):
-        if (root / place / run["study_key"] / run["id"]).exists():
-            raise FileExistsError(f"{root / place / run['study_key'] / run['id']} exists; registered runs are immutable, use a new run id")
-    dst = root / places[visibility] / run["study_key"] / run["id"]
+        if (root / place / key / run["id"]).exists():
+            raise FileExistsError(f"{root / place / key / run['id']} exists; registered runs are immutable, use a new run id")
+    dst = root / places[visibility] / key / run["id"]
     dst.mkdir(parents=True)
     shutil.copy2(bundle, dst / bundle.name)
     shutil.copy2(spec_path, dst / "run_spec.toml")
     shutil.copy2(mechanism_path, dst / Path(mechanism_path).name)
     measured = any(d["kind"] == "measured" for d in B.drives(spec))
     card = {
-        "card_version": 4, "kind": "unfitted" if unfitted else "fitted", "study_key": run["study_key"], "run_id": run["id"],
+        "card_version": 4, "kind": "unfitted" if unfitted else "fitted", "study_key": key, "run_id": run["id"],
         "registered_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "bundle": {"file": bundle.name, "sha256": sha256_file(dst / bundle.name), "bundle_schema": man.get("bundle_schema"),
                    "bundle_id": man.get("bundle_id"), "model": man.get("model"), "warnings": man.get("warnings", [])},
         "producer": man.get("producer"),
         "visibility": visibility,
         "licence": _licence_card(lic),
-        "data_changes": DATA_CHANGES,
+        "data_changes": data_changes(data_ref),
         "data_source": _data_source(data_ref),
         "fit_status": status,
         "labels": provenance_labels(bundle, man),
@@ -455,6 +497,7 @@ def register(bundle, spec: dict, fetched, study_dir, *, spec_path, mechanism_pat
         "starting_fraction": {"statement": NOT_MEASURED,
                               "initial_state": man.get("initial_state"), "fitted_mrna_start": _fitted_mrna_start(bundle)},
         "data_ref": data_ref,
+        "study_source": _study_source(data_ref, study_dir),
         "prescribed_inputs": spec.get("prescribed", {}),
         "mechanism": {"file": Path(mechanism_path).name, "sha256": sha256_file(mechanism_path),
                       "delays": _delays(mechanism_path)},
